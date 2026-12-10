@@ -1,240 +1,206 @@
-import { useAuth } from '../../contexts/AuthContext'
-import { useNotification } from '../../contexts/NotificationContext'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-
 import { api } from '../../services/api'
+import { useAuth } from '../../contexts/AuthContext'
 import { useCart } from '../../contexts/CartContext'
-
-type Produto = {
-  id: string
-  nome: string
-  descricao: string
-  preco: number
-  desconto: number
-  categoria: string
-  imagemUrl: string
-  destaque: boolean
-  variacoes: {
-    id: string
-    tamanho: string
-    cor: string
-    estoque: number
-  }[]
-}
+import { useNotification } from '../../contexts/NotificationContext'
+import {
+  Editorial,
+  Produto,
+  moeda,
+  precoFinal,
+} from '../../components/Storefront'
+import Icon from '../../components/Icon'
 
 export default function ProductDetailsPage() {
-  const notificar = useNotification()
-  const { isAuthenticated } = useAuth()
   const { id } = useParams()
+  const { isAuthenticated } = useAuth()
   const { carregarCarrinho } = useCart()
-
+  const notificar = useNotification()
   const [produto, setProduto] = useState<Produto | null>(null)
   const [variacaoId, setVariacaoId] = useState('')
   const [quantidade, setQuantidade] = useState(1)
-  const [mensagem, setMensagem] = useState('')
   const [carregando, setCarregando] = useState(true)
-
+  const [enviando, setEnviando] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
+  const envio = useRef(false)
   useEffect(() => {
-    async function carregarProduto() {
-      try {
-        const response = await api.get(`/produtos/${id}`)
-        setProduto(response.data)
-
-        const primeiraDisponivel = response.data.variacoes.find(
-          (variacao: Produto['variacoes'][number]) => variacao.estoque > 0,
-        )
-
-        if (primeiraDisponivel) {
-          setVariacaoId(primeiraDisponivel.id)
-        }
-      } finally {
-        setCarregando(false)
-      }
+    let ativo = true
+    setCarregando(true)
+    setProduto(null)
+    setVariacaoId('')
+    setQuantidade(1)
+    api
+      .get<Produto>(`/produtos/${id}`)
+      .then((r) => {
+        if (!ativo) return
+        setProduto(r.data)
+        setVariacaoId(r.data.variacoes.find((v) => v.estoque > 0)?.id || '')
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (ativo) setCarregando(false)
+      })
+    return () => {
+      ativo = false
     }
-
-    carregarProduto()
-  }, [id])
-
-  async function adicionarAoCarrinho() {
-    if (!produto || !variacaoId) {
-      setMensagem('Selecione uma variação disponível.')
+  }, [id, tentativa])
+  const selecionada = produto?.variacoes.find((v) => v.id === variacaoId)
+  async function adicionar() {
+    if (!isAuthenticated) {
+      notificar('Faça login para adicionar ao carrinho.', 'erro')
       return
     }
-
+    if (
+      !produto ||
+      !selecionada ||
+      quantidade > selecionada.estoque ||
+      envio.current
+    )
+      return
+    envio.current = true
+    setEnviando(true)
     try {
       await api.post('/carrinho', {
         produtoId: produto.id,
         variacaoId,
         quantidade,
       })
-
       await carregarCarrinho()
-      setMensagem('')
       notificar('Produto adicionado ao carrinho.')
     } catch {
-      notificar(isAuthenticated ? 'Não foi possível atualizar o carrinho. Confira o estoque e tente novamente.' : 'Faça login para adicionar ao carrinho.', 'erro')
+      notificar(
+        'Não foi possível atualizar o carrinho. Confira o estoque e tente novamente.',
+        'erro',
+      )
+    } finally {
+      envio.current = false
+      setEnviando(false)
     }
   }
-
-  if (carregando) {
+  if (carregando)
     return (
-      <section className="mx-auto max-w-7xl px-6 py-14">
-        <p className="text-zinc-500">Carregando produto...</p>
+      <section className="store-section empty-state" role="status">
+        Carregando sua peça…
       </section>
     )
-  }
-
-  if (!produto) {
+  if (!produto)
     return (
-      <section className="mx-auto max-w-7xl px-6 py-14">
-        <p className="text-zinc-500">Produto não encontrado.</p>
+      <section className="store-section empty-state">
+        <h1>Não foi possível carregar esta peça.</h1>
+        <button className="button" onClick={() => setTentativa((n) => n + 1)}>
+          Tentar novamente
+        </button>
+        <Link className="text-link" to="/produtos">
+          Voltar à coleção
+        </Link>
       </section>
     )
-  }
-
-  const variacaoSelecionada = produto.variacoes.find(
-    (variacao) => variacao.id === variacaoId,
-  )
-  const precoComDesconto =
-    produto.preco * (1 - (produto.desconto || 0) / 100)
-
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
-      <Link
-        to="/produtos"
-        className="mb-8 inline-flex text-sm text-zinc-500 transition hover:text-[#b98b7d]"
-      >
-        ← Voltar para produtos
-      </Link>
-
-      <div className="grid gap-10 lg:grid-cols-2">
-        <div className="overflow-hidden rounded-[2rem] border border-black/10 bg-white/70 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+    <section className="store-section product-details">
+      <nav className="breadcrumb" aria-label="Localização">
+        <Link to="/">Início</Link>
+        <span>/</span>
+        <Link to="/produtos">Coleção</Link>
+        <span>/</span>
+        <span>{produto.nome}</span>
+      </nav>
+      <div className="detail-layout">
+        <div className="detail-photo">
           {produto.imagemUrl ? (
-            <img
-              src={produto.imagemUrl}
-              alt={produto.nome}
-              className="aspect-[4/5] w-full object-cover"
-            />
+            <img src={produto.imagemUrl} alt={produto.nome} />
           ) : (
-            <div className="flex aspect-[4/5] items-center justify-center bg-gradient-to-br from-[#f2ddd5] via-[#efe6df] to-[#b98b7d]/40 p-10 text-center dark:from-zinc-900 dark:via-zinc-800 dark:to-[#b98b7d]/30">
-              <div>
-                <p className="text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
-                  Perussi
-                </p>
-
-                <h1 className="font-display mt-5 text-5xl font-semibold">
-                  {produto.nome}
-                </h1>
-              </div>
+            <div className="product-placeholder">
+              <span className="eyebrow">Perussi</span>
+              <span>{produto.nome}</span>
             </div>
           )}
         </div>
-
-        <div className="flex flex-col justify-center">
-          <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
-            {produto.categoria}
-          </p>
-
-          <h1 className="font-display text-5xl font-semibold">
-            {produto.nome}
-          </h1>
-
-          <p className="mt-5 text-lg leading-8 text-zinc-600 dark:text-zinc-300">
-            {produto.descricao}
-          </p>
-
-          <div className="mt-8">
-            {produto.desconto > 0 && (
-              <p className="text-lg text-zinc-500 line-through dark:text-zinc-400">
-                R$ {produto.preco.toFixed(2).replace('.', ',')}
-              </p>
-            )}
-
-            <div className="mt-1 flex items-center gap-3">
-              <strong className="text-3xl">
-                R$ {precoComDesconto.toFixed(2).replace('.', ',')}
-              </strong>
-
-              {produto.desconto > 0 && (
-                <span className="rounded-full bg-red-500 px-3 py-1 text-sm font-medium text-white">
-                  -{produto.desconto}%
-                </span>
-              )}
-            </div>
+        <div className="detail-copy">
+          <p className="eyebrow">{produto.categoria}</p>
+          <h1>{produto.nome}</h1>
+          <div className="detail-price">
+            {produto.desconto > 0 && <del>{moeda(produto.preco)}</del>}
+            <span>{moeda(precoFinal(produto))}</span>
           </div>
-
-          <div className="mt-8">
-            <label className="mb-3 block text-sm font-medium">
-              Tamanho e cor
-            </label>
-
-            <select
-              value={variacaoId}
-              onChange={(event) => setVariacaoId(event.target.value)}
-              className="w-full rounded-2xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
-            >
-              {produto.variacoes.map((variacao) => (
-                <option
-                  key={variacao.id}
-                  value={variacao.id}
-                  disabled={variacao.estoque <= 0}
+          <p className="detail-description">{produto.descricao}</p>
+          <fieldset className="variation-fieldset">
+            <legend>Tamanho e cor</legend>
+            <div className="variation-options">
+              {produto.variacoes.map((v) => (
+                <button
+                  key={v.id}
+                  className={v.id === variacaoId ? 'selected' : ''}
+                  disabled={v.estoque <= 0 || enviando}
+                  aria-pressed={v.id === variacaoId}
+                  onClick={() => {
+                    setVariacaoId(v.id)
+                    setQuantidade(1)
+                  }}
                 >
-                  {variacao.tamanho} · {variacao.cor} · Estoque:{' '}
-                  {variacao.estoque}
-                </option>
+                  {v.tamanho}
+                  <span>{v.cor}</span>
+                  {v.estoque <= 0 && <small>Esgotado</small>}
+                </button>
               ))}
-            </select>
-          </div>
-
-          <div className="mt-5">
-            <label className="mb-3 block text-sm font-medium">
-              Quantidade
-            </label>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setQuantidade((atual) => Math.max(1, atual - 1))
-                }
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-black/10 dark:border-white/10"
-              >
-                −
-              </button>
-
-              <span className="min-w-8 text-center">{quantidade}</span>
-
-              <button
-                type="button"
-                disabled={
-                  !!variacaoSelecionada &&
-                  quantidade >= variacaoSelecionada.estoque
-                }
-                onClick={() => setQuantidade((atual) => atual + 1)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-black/10 disabled:opacity-40 dark:border-white/10"
-              >
-                +
-              </button>
             </div>
-          </div>
-
-          {mensagem && (
-            <p className="mt-6 rounded-2xl bg-[#f2ddd5] px-4 py-3 text-sm text-zinc-900 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
-              {mensagem}
+            <p className="muted">
+              {selecionada
+                ? `${selecionada.estoque} unidades disponíveis`
+                : 'Peça indisponível no momento.'}
             </p>
-          )}
-
-          <button
-            type="button"
-            onClick={adicionarAoCarrinho}
-            disabled={!variacaoSelecionada || variacaoSelecionada.estoque <= 0}
-            className="mt-8 rounded-full bg-zinc-950 px-8 py-4 text-sm font-medium text-white transition hover:bg-[#b98b7d] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950"
+          </fieldset>
+          <label className="quantity-label" id="quantity-label">
+            Quantidade
+          </label>
+          <div
+            className="quantity-stepper"
+            role="group"
+            aria-labelledby="quantity-label"
           >
-            Adicionar ao carrinho
+            <button
+              aria-label="Diminuir quantidade"
+              disabled={quantidade <= 1 || enviando}
+              onClick={() => setQuantidade((n) => Math.max(1, n - 1))}
+            >
+              −
+            </button>
+            <output aria-live="polite">{quantidade}</output>
+            <button
+              aria-label="Aumentar quantidade"
+              disabled={
+                !selecionada || quantidade >= selecionada.estoque || enviando
+              }
+              onClick={() => setQuantidade((n) => n + 1)}
+            >
+              +
+            </button>
+          </div>
+          <button
+            className="button detail-add"
+            disabled={!selecionada || selecionada.estoque <= 0 || enviando}
+            onClick={adicionar}
+          >
+            {enviando
+              ? 'Adicionando…'
+              : !selecionada
+                ? 'Sem estoque'
+                : 'Adicionar ao carrinho'}
+            <Icon name="arrow" />
           </button>
+          <div className="detail-benefits">
+            <p>
+              <Icon name="truck" />
+              Entrega em Curitiba por R$ 15,00
+            </p>
+          </div>
+          <details className="detail-accordion">
+            <summary>Sobre esta peça</summary>
+            <p>{produto.descricao}</p>
+          </details>
         </div>
       </div>
+      <Editorial compact />
     </section>
   )
 }

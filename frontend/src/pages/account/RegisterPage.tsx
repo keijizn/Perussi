@@ -62,9 +62,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <section className="mx-auto grid min-h-[calc(100vh-81px)] max-w-7xl grid-cols-1 items-center gap-12 px-6 py-16 lg:grid-cols-2">
+    <section className="page-container auth-page mx-auto grid min-h-[calc(100vh-81px)] max-w-7xl grid-cols-1 items-center gap-12 px-6 py-16 lg:grid-cols-2">
       <div>
-        <p className="mb-4 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
+        <p className="mb-4 text-sm uppercase tracking-[0.35em] text-[var(--accent)]">
           Crie sua conta
         </p>
 
@@ -78,17 +78,17 @@ export default function RegisterPage() {
         </p>
       </div>
 
-      <div className="rounded-[2rem] border border-black/10 bg-white/70 p-8 shadow-2xl shadow-black/10 backdrop-blur-md dark:border-white/10 dark:bg-white/5">
+      <div className="page-panel p-8">
         <h2 className="font-display text-3xl font-semibold">Cadastro</h2>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           <div>
             <label className="mb-2 block text-sm font-medium">Nome</label>
             <input
-              value={nome}
+              aria-label="Nome" value={nome}
               onChange={(event) => setNome(event.target.value)}
               placeholder="Seu nome"
-              className="w-full rounded-2xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)]"
             />
           </div>
 
@@ -96,10 +96,10 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-medium">Email</label>
             <input
               type="email"
-              value={email}
+              aria-label="Email" value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="seuemail@exemplo.com"
-              className="w-full rounded-2xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)]"
             />
           </div>
 
@@ -107,10 +107,10 @@ export default function RegisterPage() {
             <label className="mb-2 block text-sm font-medium">Senha</label>
             <input
               type="password"
-              value={senha}
+              aria-label="Senha" value={senha}
               onChange={(event) => setSenha(event.target.value)}
               placeholder="Digite sua senha"
-              className="w-full rounded-2xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)]"
             />
           </div>
 
@@ -120,15 +120,15 @@ export default function RegisterPage() {
             </label>
             <input
               type="password"
-              value={confirmarSenha}
+              aria-label="Confirmar senha" value={confirmarSenha}
               onChange={(event) => setConfirmarSenha(event.target.value)}
               placeholder="Repita sua senha"
-              className="w-full rounded-2xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)]"
             />
           </div>
 
           {erro && (
-            <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <p role="alert" className="rounded-none bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
               {erro}
             </p>
           )}
@@ -136,7 +136,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={carregando}
-            className="w-full rounded-full bg-zinc-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-[#b98b7d] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-zinc-950 dark:hover:bg-[#e8c9bd]"
+            className="w-full action-button bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--paper)] transition hover:bg-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[var(--ink)] dark:text-[var(--paper)] "
           >
             {carregando ? 'Criando conta...' : 'Criar conta'}
           </button>
@@ -144,7 +144,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-zinc-600 dark:text-zinc-300">
           Já tem conta?{' '}
-          <Link to="/login" className="font-medium text-[#b98b7d]">
+          <Link to="/login" className="font-medium text-[var(--accent)]">
             Entrar
           </Link>
         </p>

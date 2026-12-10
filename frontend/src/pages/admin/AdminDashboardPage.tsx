@@ -60,9 +60,9 @@ export default function AdminDashboardPage() {
   )
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
+    <section className="page-container mx-auto max-w-7xl px-6 py-14">
       <div className="mb-10">
-        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
+        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[var(--accent)]">
           Administração
         </p>
 
@@ -78,7 +78,7 @@ export default function AdminDashboardPage() {
       ) : (
         <>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Produtos cadastrados
               </p>
@@ -87,7 +87,7 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Produtos em destaque
               </p>
@@ -96,7 +96,7 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Produtos em promoção
               </p>
@@ -105,14 +105,14 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Pedidos realizados
               </p>
               <strong className="mt-3 block text-4xl">{pedidos.length}</strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Pedidos pendentes
               </p>
@@ -121,7 +121,7 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Pedidos pagos
               </p>
@@ -130,7 +130,7 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Pedidos enviados
               </p>
@@ -139,7 +139,7 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Pedidos entregues
               </p>
@@ -148,7 +148,7 @@ export default function AdminDashboardPage() {
               </strong>
             </div>
 
-            <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+            <div className="page-panel p-6">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Faturamento confirmado
               </p>
@@ -161,9 +161,9 @@ export default function AdminDashboardPage() {
           <div className="mt-10 grid gap-8 lg:grid-cols-2">
             <Link
               to="/admin/produtos"
-              className="rounded-[2rem] border border-black/10 bg-white/70 p-8 shadow-xl shadow-black/5 transition hover:-translate-y-1 hover:border-[#b98b7d] dark:border-white/10 dark:bg-white/5"
+              className="page-panel p-8 transition hover:-translate-y-1 hover:border-[var(--accent)]"
             >
-              <p className="mb-3 text-sm uppercase tracking-[0.25em] text-[#b98b7d]">
+              <p className="mb-3 text-sm uppercase tracking-[0.25em] text-[var(--accent)]">
                 Catálogo
               </p>
 
@@ -178,9 +178,9 @@ export default function AdminDashboardPage() {
 
             <Link
               to="/admin/pedidos"
-              className="rounded-[2rem] border border-black/10 bg-white/70 p-8 shadow-xl shadow-black/5 transition hover:-translate-y-1 hover:border-[#b98b7d] dark:border-white/10 dark:bg-white/5"
+              className="page-panel p-8 transition hover:-translate-y-1 hover:border-[var(--accent)]"
             >
-              <p className="mb-3 text-sm uppercase tracking-[0.25em] text-[#b98b7d]">
+              <p className="mb-3 text-sm uppercase tracking-[0.25em] text-[var(--accent)]">
                 Operação
               </p>
 

@@ -58,9 +58,9 @@ export default function MyOrdersPage() {
   }, [])
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
+    <section className="page-container mx-auto max-w-7xl px-6 py-14">
       <div className="mb-12">
-        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
+        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[var(--accent)]">
           Histórico
         </p>
 
@@ -71,7 +71,7 @@ export default function MyOrdersPage() {
         </p>
       </div>
 
-      <button type="button" onClick={carregarPedidos} disabled={carregando} className="mb-6 rounded-full border border-black/10 px-5 py-3 text-sm dark:border-white/10 disabled:opacity-50">
+      <button type="button" onClick={carregarPedidos} disabled={carregando} className="mb-6 rounded-none border border-black/10 px-5 py-3 text-sm dark:border-white/10 disabled:opacity-50">
         Atualizar pedidos
       </button>
 
@@ -80,7 +80,7 @@ export default function MyOrdersPage() {
       {carregando ? (
         <p className="text-zinc-500">Carregando pedidos...</p>
       ) : erro ? null : pedidos.length === 0 ? (
-        <div className="rounded-[2rem] border border-black/10 bg-white/70 p-10 text-center shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+        <div className="page-panel p-10 text-center">
           <h2 className="font-display text-3xl font-semibold">
             Nenhum pedido encontrado
           </h2>
@@ -94,11 +94,11 @@ export default function MyOrdersPage() {
           {pedidos.map((pedido) => (
             <article
               key={pedido.id}
-              className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5"
+              className="page-panel p-6"
             >
               <div className="flex flex-col gap-4 border-b border-black/10 pb-5 dark:border-white/10 md:flex-row md:items-start md:justify-between">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
+                  <p className="text-xs uppercase tracking-[0.25em] text-[var(--accent)]">
                     Pedido
                   </p>
 
@@ -112,7 +112,7 @@ export default function MyOrdersPage() {
                 </div>
 
                 <div className="flex flex-col gap-2 md:items-end">
-                  <span className="rounded-full bg-[#f2ddd5] px-4 py-2 text-sm font-medium text-zinc-950 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
+                  <span className="rounded-none bg-[var(--surface)] px-4 py-2 text-sm font-medium text-zinc-950 dark:bg-[var(--surface)] dark:text-zinc-100">
                     {pedido.status}
                   </span>
                   <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
@@ -129,12 +129,14 @@ export default function MyOrdersPage() {
                       <Link
                         to={`/pagamento/${pedido.id}`}
                         aria-label={`Retomar pagamento do pedido ${pedido.id.slice(0, 8)}`}
-                        className="rounded-full bg-zinc-950 px-6 py-3 text-center text-sm font-medium text-white dark:bg-white dark:text-zinc-950"
+                        className="action-button bg-[var(--ink)] px-6 py-3 text-center text-sm font-medium text-white dark:bg-[var(--ink)] dark:text-[var(--paper)]"
                       >
                         Retomar pagamento
                       </Link>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400 md:text-right">
-                        Recupera o PIX deste pedido, se a reserva ainda estiver válida.
+                        {pedido.metodoPagamento === 'CARTAO'
+                          ? 'Acompanhe a confirmação do cartão sem criar outra cobrança.'
+                          : 'Retome o pagamento deste pedido, se a reserva ainda estiver válida.'}
                       </p>
                     </div>
                   )}
@@ -146,7 +148,7 @@ export default function MyOrdersPage() {
                   {pedido.itens.map((item) => (
                     <div
                       key={`${pedido.id}-${item.produtoId}-${item.tamanho}-${item.cor}`}
-                      className="flex justify-between gap-4 rounded-2xl bg-black/5 p-4 dark:bg-white/5"
+                      className="flex justify-between gap-4 rounded-none bg-black/5 p-4 dark:bg-white/5"
                     >
                       <div>
                         <h3 className="font-display text-xl font-semibold">
@@ -168,8 +170,8 @@ export default function MyOrdersPage() {
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-black/10 p-4 text-sm dark:border-white/10">
-                  <p className="mb-2 text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
+                <div className="rounded-none border border-black/10 p-4 text-sm dark:border-white/10">
+                  <p className="mb-2 text-xs uppercase tracking-[0.25em] text-[var(--accent)]">
                     Entrega
                   </p>
 

@@ -56,6 +56,12 @@ public class MercadoPagoPixGateway implements PixGateway {
         } catch (Exception exception) { throw indisponivel(exception); }
     }
 
+    public Pagamento criarCartao(Pedido pedido, com.perussi.dto.CriarCartaoDTO dto) {
+        return orders.criarCartao(pedido, dto);
+    }
+
+    public void prepararCartao() { orders.validarContaTeste(); }
+
     public Pagamento consultar(String id) {
         if (id.startsWith("ORD")) return orders.consultar(id);
         try { return converter(new PaymentClient().get(Long.valueOf(id), options(Map.of()))); }

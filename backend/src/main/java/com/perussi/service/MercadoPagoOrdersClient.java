@@ -45,6 +45,30 @@ public class MercadoPagoOrdersClient {
         return converter(request("GET", "/v1/orders/" + id, null, null));
     }
 
+    public void validarContaTeste() {
+        // This release is sandbox-only. Never infer the environment from APP_USR:
+        // test and production credentials both use that prefix.
+        JsonNode account = request("GET", "/users/me", null, null);
+        boolean testAccount = false;
+        for (JsonNode tag : account.path("tags")) {
+            if ("test_user".equals(tag.asText())) testAccount = true;
+        }
+        if (!testAccount) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Cartão disponível apenas com a conta de teste do Mercado Pago.");
+    }
+
+    public PixGateway.Pagamento criarCartao(Pedido pedido, com.perussi.dto.CriarCartaoDTO dto) {
+        String amount = pedido.getTotal().setScale(2).toPlainString();
+        var body = Map.of("type", "online", "processing_mode", "automatic",
+                "external_reference", pedido.getId().toString(), "total_amount", amount,
+                "payer", Map.of("email", pedido.getUsuario().getEmail(),
+                        "identification", Map.of("type", dto.documentoTipo(), "number", dto.documentoNumero())),
+                "transactions", Map.of("payments", List.of(Map.of("amount", amount,
+                        "payment_method", Map.of("id", dto.bandeira(), "type", "credit_card",
+                                "token", dto.token(), "installments", dto.parcelas())))));
+        return converter(request("POST", "/v1/orders", body, pedido.getId().toString()));
+    }
+
     public PixGateway.Pagamento cancelar(String id) {
         validarId(id);
         try {
@@ -70,6 +94,13 @@ public class MercadoPagoOrdersClient {
             builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
                     : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
             var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            // A declined card can create a terminal Order while POST returns HTTP 402.
+            // Resolve its ID through GET before releasing the stock reservation.
+            if (response.statusCode() == 402 && "POST".equals(method) && "/v1/orders".equals(path)) {
+                String id = json.readTree(response.body()).path("data").path("id").asText();
+                if (!id.matches("ORD[A-Z0-9]+")) throw unavailable();
+                return request("GET", "/v1/orders/" + id, null, null);
+            }
             if (response.statusCode() < 200 || response.statusCode() >= 300) throw unavailable();
             return json.readTree(response.body());
         } catch (InterruptedException e) {
@@ -85,7 +116,9 @@ public class MercadoPagoOrdersClient {
             throw unavailable();
         var payment = payments.get(0);
         var method = payment.path("payment_method");
-        if (!"pix".equals(method.path("id").asText())) throw unavailable();
+        String metodo = "pix".equals(method.path("id").asText()) ? "PIX"
+                : "credit_card".equals(method.path("type").asText()) ? "CARTAO" : null;
+        if (metodo == null) throw unavailable();
         try {
             BigDecimal total = new BigDecimal(order.path("total_amount").asText());
             if (total.compareTo(new BigDecimal(payment.path("amount").asText())) != 0) throw unavailable();
@@ -97,7 +130,7 @@ public class MercadoPagoOrdersClient {
             else if (Set.of("canceled", "expired").contains(state)) status = "cancelled";
             else if ("failed".equals(state)) status = "rejected";
             return new PixGateway.Pagamento(id, status, total, order.path("external_reference").asText(),
-                    method.path("qr_code").asText(null), method.path("qr_code_base64").asText(null));
+                    method.path("qr_code").asText(null), method.path("qr_code_base64").asText(null), metodo);
         } catch (NumberFormatException e) { throw unavailable(); }
     }
 

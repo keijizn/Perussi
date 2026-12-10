@@ -233,9 +233,9 @@ export default function AdminProductsPage() {
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
+    <section className="page-container mx-auto max-w-7xl px-6 py-14">
       <div className="mb-10">
-        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
+        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[var(--accent)]">
           Administração
         </p>
 
@@ -247,7 +247,7 @@ export default function AdminProductsPage() {
       </div>
 
       {mensagem && (
-        <div className="mb-8 rounded-2xl bg-[#f2ddd5] px-5 py-3 text-sm text-zinc-900 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
+        <div className="mb-8 rounded-none bg-[var(--surface)] px-5 py-3 text-sm text-zinc-900 dark:bg-[var(--surface)] dark:text-zinc-100">
           {mensagem}
         </div>
       )}
@@ -255,7 +255,7 @@ export default function AdminProductsPage() {
       <div className="grid gap-8 lg:grid-cols-2">
         <form
           onSubmit={salvarProduto}
-          className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5"
+          className="page-panel p-6"
         >
           <h2 className="font-display mb-6 text-3xl font-semibold">
             {editandoId ? 'Editar produto' : 'Novo produto'}
@@ -265,53 +265,53 @@ export default function AdminProductsPage() {
             <input
               value={nome}
               onChange={(event) => setNome(event.target.value)}
-              placeholder="Nome"
-              className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              aria-label="Nome" placeholder="Nome"
+              className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
             />
 
             <textarea
               value={descricao}
               onChange={(event) => setDescricao(event.target.value)}
-              placeholder="Descrição"
+              aria-label="Descrição" placeholder="Descrição"
               rows={4}
-              className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
             />
 
             <div className="grid gap-4 md:grid-cols-3">
               <input
                 value={preco}
                 onChange={(event) => setPreco(event.target.value)}
-                placeholder="Preço"
+                aria-label="Preço" placeholder="Preço"
                 type="number"
                 step="0.01"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
 
               <input
                 value={desconto}
                 onChange={(event) => setDesconto(event.target.value)}
-                placeholder="Desconto (%)"
+                aria-label="Desconto (%)" placeholder="Desconto (%)"
                 type="number"
                 min="0"
                 max="100"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
 
               <input
                 value={categoria}
                 onChange={(event) => setCategoria(event.target.value)}
-                placeholder="Categoria"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                aria-label="Categoria" placeholder="Categoria"
+                className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
             </div>
 
             <div className="space-y-3">
               <input
-                type="file"
+                aria-label="Foto do produto" type="file"
                 accept="image/jpeg,image/png,image/webp"
                 disabled={enviandoImagem}
                 onChange={uploadImagem}
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 dark:border-white/10 dark:bg-zinc-900"
+                className="w-full rounded-none form-field px-4 py-3"
               />
 
               {enviandoImagem && (
@@ -324,7 +324,7 @@ export default function AdminProductsPage() {
                 <img
                   src={imagemUrl}
                   alt="Preview"
-                  className="h-40 rounded-xl border border-black/10 object-cover"
+                  className="h-40 rounded-none border border-black/10 object-cover"
                 />
               )}
             </div>
@@ -342,7 +342,7 @@ export default function AdminProductsPage() {
               <button
                 type="submit"
                 disabled={carregando || enviandoImagem}
-                className="flex-1 rounded-full bg-zinc-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-[#b98b7d] disabled:opacity-50 dark:bg-white dark:text-zinc-950"
+                className="flex-1 action-button bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--paper)] transition hover:bg-[var(--accent)] disabled:opacity-50 dark:bg-[var(--ink)] dark:text-[var(--paper)]"
               >
                 {carregando
                   ? 'Salvando...'
@@ -364,7 +364,7 @@ export default function AdminProductsPage() {
                     setImagemUrl('')
                     setDestaque(false)
                   }}
-                  className="rounded-full border border-black/10 px-6 py-3 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                  className="rounded-none border border-black/10 px-6 py-3 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
                 >
                   Cancelar
                 </button>
@@ -375,7 +375,7 @@ export default function AdminProductsPage() {
 
         <form
           onSubmit={cadastrarVariacao}
-          className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5"
+          className="page-panel p-6"
         >
           <h2 className="font-display mb-6 text-3xl font-semibold">
             Nova variação
@@ -383,9 +383,9 @@ export default function AdminProductsPage() {
 
           <div className="space-y-4">
             <select
-              value={produtoSelecionado}
+              aria-label="Produto da nova variação" value={produtoSelecionado}
               onChange={(event) => setProdutoSelecionado(event.target.value)}
-              className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+              className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
             >
               <option value="">Selecione um produto</option>
               {produtos.map((produto) => (
@@ -399,29 +399,29 @@ export default function AdminProductsPage() {
               <input
                 value={tamanho}
                 onChange={(event) => setTamanho(event.target.value)}
-                placeholder="Tamanho"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                aria-label="Tamanho" placeholder="Tamanho"
+                className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
 
               <input
                 value={cor}
                 onChange={(event) => setCor(event.target.value)}
-                placeholder="Cor"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                aria-label="Cor" placeholder="Cor"
+                className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
 
               <input
                 value={estoque}
                 onChange={(event) => setEstoque(event.target.value)}
-                placeholder="Estoque"
+                aria-label="Estoque" placeholder="Estoque"
                 type="number"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                className="w-full rounded-none form-field px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full rounded-full bg-zinc-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-[#b98b7d] dark:bg-white dark:text-zinc-950"
+              className="w-full action-button bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--paper)] transition hover:bg-[var(--accent)] dark:bg-[var(--ink)] dark:text-[var(--paper)]"
             >
               Cadastrar variação
             </button>
@@ -429,7 +429,7 @@ export default function AdminProductsPage() {
         </form>
       </div>
 
-      <div className="mt-10 rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+      <div className="mt-10 page-panel p-6">
         <h2 className="font-display mb-6 text-3xl font-semibold">
           Produtos cadastrados
         </h2>
@@ -438,9 +438,9 @@ export default function AdminProductsPage() {
           {produtos.map((produto) => (
             <div
               key={produto.id}
-              className="rounded-2xl border border-black/10 p-4 dark:border-white/10"
+              className="rounded-none border border-black/10 p-4 dark:border-white/10"
             >
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <h3 className="font-display text-2xl font-semibold">
                     {produto.nome}
@@ -455,7 +455,7 @@ export default function AdminProductsPage() {
                           R$ {produto.preco.toFixed(2).replace('.', ',')}
                         </span>
 
-                        <span className="ml-2 font-medium text-zinc-100">
+                        <span className="ml-2 font-medium text-[var(--ink)]">
                           R${' '}
                           {(
                             produto.preco *
@@ -478,7 +478,7 @@ export default function AdminProductsPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <span className="rounded-full bg-[#f2ddd5] px-4 py-2 text-sm dark:bg-[#b98b7d]/20">
+                  <span className="rounded-none bg-[var(--surface)] px-4 py-2 text-sm dark:bg-[var(--surface)]">
                     {produto.variacoes.length} variação(ões)
                   </span>
 
@@ -489,7 +489,7 @@ export default function AdminProductsPage() {
                         produtoAberto === produto.id ? null : produto.id,
                       )
                     }
-                    className="rounded-full border border-black/10 px-4 py-2 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                    className="rounded-none border border-black/10 px-4 py-2 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
                   >
                     {produtoAberto === produto.id
                       ? '▲ Ocultar'
@@ -499,7 +499,7 @@ export default function AdminProductsPage() {
                   <button
                     type="button"
                     onClick={() => editarProduto(produto)}
-                    className="rounded-full border border-blue-300 px-4 py-2 text-sm text-blue-500 transition hover:bg-blue-50 dark:hover:bg-blue-950/20"
+                    className="rounded-none border border-blue-300 px-4 py-2 text-sm text-blue-500 transition hover:bg-blue-50 dark:hover:bg-blue-950/20"
                   >
                     Editar
                   </button>
@@ -507,7 +507,7 @@ export default function AdminProductsPage() {
                   <button
                     type="button"
                     onClick={() => excluirProduto(produto.id)}
-                    className="rounded-full border border-red-300 px-4 py-2 text-sm text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950/20"
+                    className="rounded-none border border-red-300 px-4 py-2 text-sm text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950/20"
                   >
                     Excluir
                   </button>
@@ -519,7 +519,7 @@ export default function AdminProductsPage() {
                   {produto.variacoes.map((variacao) => (
                     <div
                       key={variacao.id}
-                      className="flex flex-wrap items-center gap-2 rounded-xl border border-black/10 p-2 dark:border-white/10"
+                      className="flex flex-wrap items-center gap-2 rounded-none border border-black/10 p-2 dark:border-white/10"
                     >
                       <span className="text-sm font-medium">
                         {variacao.tamanho} · {variacao.cor}
@@ -529,11 +529,11 @@ export default function AdminProductsPage() {
                         <>
                           <input
                             type="number"
-                            value={novoEstoque}
+                            aria-label="Novo estoque" value={novoEstoque}
                             onChange={(event) =>
                               setNovoEstoque(event.target.value)
                             }
-                            className="w-24 rounded border border-black/10 bg-white px-2 py-1 text-sm dark:border-white/10 dark:bg-zinc-900"
+                            className="w-24 rounded form-field px-2 py-1 text-sm"
                           />
 
                           <button
@@ -546,7 +546,7 @@ export default function AdminProductsPage() {
                                 variacao.cor,
                               )
                             }
-                            className="rounded-full bg-[#b98b7d] px-4 py-2 text-xs font-medium text-white transition hover:opacity-90"
+                            className="action-button bg-[var(--ink)] px-4 py-2 text-xs font-medium text-[var(--paper)] transition hover:opacity-90"
                           >
                             Salvar
                           </button>
@@ -557,7 +557,7 @@ export default function AdminProductsPage() {
                               setEditandoVariacaoId('')
                               setNovoEstoque('')
                             }}
-                            className="rounded-full border border-black/10 px-4 py-2 text-xs transition hover:border-zinc-400 dark:border-white/10"
+                            className="rounded-none border border-black/10 px-4 py-2 text-xs transition hover:border-zinc-400 dark:border-white/10"
                           >
                             Cancelar
                           </button>
@@ -574,7 +574,7 @@ export default function AdminProductsPage() {
                               setEditandoVariacaoId(variacao.id)
                               setNovoEstoque(String(variacao.estoque))
                             }}
-                            className="rounded-full border border-black/10 px-4 py-2 text-xs transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                            className="rounded-none border border-black/10 px-4 py-2 text-xs transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
                           >
                             Editar Estoque
                           </button>
@@ -584,7 +584,7 @@ export default function AdminProductsPage() {
                       <button
                         type="button"
                         onClick={() => excluirVariacao(variacao.id)}
-                        className="rounded-full border border-black/10 px-4 py-2 text-xs transition hover:border-red-400 hover:text-red-500 dark:border-white/10"
+                        className="rounded-none border border-black/10 px-4 py-2 text-xs transition hover:border-red-400 hover:text-red-500 dark:border-white/10"
                       >
                         Excluir
                       </button>

@@ -1,305 +1,304 @@
-import { useNotification } from '../../contexts/NotificationContext'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../services/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { useCart } from '../../contexts/CartContext'
-import { Link } from 'react-router-dom'
+import { useNotification } from '../../contexts/NotificationContext'
+import {
+  Editorial,
+  ProductCard,
+  Produto,
+  precoFinal,
+} from '../../components/Storefront'
+import Icon from '../../components/Icon'
 
-type Produto = {
-  id: string
-  nome: string
-  descricao: string
-  preco: number
-  desconto: number
-  categoria: string
-  imagemUrl: string
-  destaque: boolean
-  variacoes: {
-    id: string
-    tamanho: string
-    cor: string
-    estoque: number
-  }[]
-}
-
-type Favorito = {
-  id: string
-  produtoId: string
-  nomeProduto: string
-  descricao: string
-  preco: number
-  categoria: string
-  imagemUrl: string
-  criadoEm: string
-}
-
+const normalizar = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
 export default function ProductsPage() {
-  const notificar = useNotification()
+  const [params, setParams] = useSearchParams()
+  const categoria = params.get('categoria') || ''
+  const busca = params.get('busca') || ''
   const { isAuthenticated } = useAuth()
   const { carregarCarrinho } = useCart()
-
+  const notificar = useNotification()
   const [produtos, setProdutos] = useState<Produto[]>([])
   const [favoritos, setFavoritos] = useState<string[]>([])
   const [carregando, setCarregando] = useState(true)
-  const [mensagem, setMensagem] = useState('')
-  const [busca, setBusca] = useState('')
-  const [categoriaSelecionada, setCategoriaSelecionada] = useState('Todos')
-
+  const [erro, setErro] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
+  const [tamanho, setTamanho] = useState('')
+  const [cor, setCor] = useState('')
+  const [ordem, setOrdem] = useState('selecao')
+  const [filtros, setFiltros] = useState(false)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const operacao = useRef(false)
   useEffect(() => {
-    async function carregarDados() {
-      try {
-        const produtosResponse = await api.get('/produtos')
-        setProdutos(produtosResponse.data)
-
-        if (isAuthenticated) {
-          const favoritosResponse = await api.get('/favoritos')
-          const idsFavoritos = favoritosResponse.data.map(
-            (favorito: Favorito) => favorito.produtoId,
-          )
-
-          setFavoritos(idsFavoritos)
-        }
-      } finally {
-        setCarregando(false)
-      }
-    }
-
-    carregarDados()
-  }, [isAuthenticated])
-
-  async function alternarFavorito(produtoId: string) {
-    if (!isAuthenticated) {
-      setMensagem('Faça login para favoritar produtos.')
-      return
-    }
-
-    const jaFavoritado = favoritos.includes(produtoId)
-
-    try {
-      if (jaFavoritado) {
-        await api.delete(`/favoritos/${produtoId}`)
-        setFavoritos((atuais) => atuais.filter((id) => id !== produtoId))
-      } else {
-        await api.post(`/favoritos/${produtoId}`)
-        setFavoritos((atuais) => [...atuais, produtoId])
-      }
-      notificar(jaFavoritado ? 'Produto removido dos favoritos.' : 'Produto salvo nos favoritos.')
-    } catch {
-      notificar('Não foi possível atualizar os favoritos. Tente novamente.', 'erro')
-    }
-  }
-
-  async function adicionarAoCarrinho(produto: Produto) {
-    const variacaoDisponivel = produto.variacoes.find(
-      (variacao) => variacao.estoque > 0,
-    )
-
-    if (!variacaoDisponivel) {
-      setMensagem('Produto sem variação disponível no momento.')
-      return
-    }
-
-    try {
-      await api.post('/carrinho', {
-        produtoId: produto.id,
-        variacaoId: variacaoDisponivel.id,
-        quantidade: 1,
-
+    setTamanho('')
+    setCor('')
+  }, [categoria])
+  useEffect(() => {
+    let ativo = true
+    setCarregando(true)
+    setErro(false)
+    api
+      .get<Produto[]>('/produtos')
+      .then((r) => {
+        if (ativo) setProdutos(r.data)
       })
-
-      await carregarCarrinho()
-
-      setMensagem('')
-      notificar(`${produto.nome} adicionado ao carrinho.`)
+      .catch(() => {
+        if (ativo) setErro(true)
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [tentativa])
+  useEffect(() => {
+    let ativo = true
+    setFavoritos([])
+    if (isAuthenticated)
+      api
+        .get<{ produtoId: string }[]>('/favoritos')
+        .then((r) => {
+          if (ativo) setFavoritos(r.data.map((f) => f.produtoId))
+        })
+        .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [isAuthenticated])
+  function filtro(chave: string, valor: string) {
+    const next = new URLSearchParams(params)
+    if (valor) next.set(chave, valor)
+    else next.delete(chave)
+    setParams(next, { replace: true })
+  }
+  async function executar(produto: Produto, favorito: boolean) {
+    if (!isAuthenticated) {
+      notificar(
+        'Entre na sua conta para salvar favoritos ou adicionar ao carrinho.',
+        'erro',
+      )
+      return
+    }
+    if (operacao.current) return
+    operacao.current = true
+    setOcupado(produto.id)
+    try {
+      if (favorito) {
+        const salvo = favoritos.includes(produto.id)
+        if (salvo) await api.delete(`/favoritos/${produto.id}`)
+        else await api.post(`/favoritos/${produto.id}`)
+        setFavoritos((ids) =>
+          salvo ? ids.filter((id) => id !== produto.id) : [...ids, produto.id],
+        )
+        notificar(
+          salvo
+            ? 'Produto removido dos favoritos.'
+            : 'Produto salvo nos favoritos.',
+        )
+      } else {
+        const v = produto.variacoes.find((v) => v.estoque > 0)
+        if (!v) return
+        await api.post('/carrinho', {
+          produtoId: produto.id,
+          variacaoId: v.id,
+          quantidade: 1,
+        })
+        await carregarCarrinho()
+        notificar(`${produto.nome} adicionado ao carrinho.`)
+      }
     } catch {
-      notificar(isAuthenticated ? 'Não foi possível atualizar o carrinho. Confira o estoque e tente novamente.' : 'Faça login para adicionar produtos ao carrinho.', 'erro')
+      notificar(
+        'Não foi possível concluir. Confira o estoque e tente novamente.',
+        'erro',
+      )
+    } finally {
+      operacao.current = false
+      setOcupado(null)
     }
   }
-
-  const categorias = [
-    'Todos',
-    ...Array.from(new Set(produtos.map((produto) => produto.categoria))),
-  ]
-
-  const produtosFiltrados = produtos.filter((produto) => {
-    const buscaNormalizada = busca.toLowerCase()
-
-    const correspondeBusca =
-      produto.nome.toLowerCase().includes(buscaNormalizada) ||
-      produto.descricao.toLowerCase().includes(buscaNormalizada) ||
-      produto.categoria.toLowerCase().includes(buscaNormalizada)
-
-    const correspondeCategoria =
-      categoriaSelecionada === 'Todos' ||
-      produto.categoria === categoriaSelecionada
-
-    return correspondeBusca && correspondeCategoria
+  const categorias = Array.from(
+    new Set(produtos.map((p) => p.categoria)),
+  ).sort()
+  const base = produtos.filter(
+    (p) => !categoria || normalizar(p.categoria) === normalizar(categoria),
+  )
+  const tamanhos = Array.from(
+    new Set(base.flatMap((p) => p.variacoes.map((v) => v.tamanho))),
+  ).sort()
+  const cores = Array.from(
+    new Set(base.flatMap((p) => p.variacoes.map((v) => v.cor))),
+  ).sort()
+  const filtrados = base.filter((produto) => {
+    const correspondeBusca = normalizar(
+      `${produto.nome} ${produto.descricao} ${produto.categoria}`,
+    ).includes(normalizar(busca))
+    const correspondeVariacao =
+      (!tamanho && !cor) ||
+      produto.variacoes.some(
+        (v) => (!tamanho || v.tamanho === tamanho) && (!cor || v.cor === cor),
+      )
+    return correspondeBusca && correspondeVariacao
   })
-
+  filtrados.sort((a, b) =>
+    ordem === 'menor'
+      ? precoFinal(a) - precoFinal(b)
+      : ordem === 'maior'
+        ? precoFinal(b) - precoFinal(a)
+        : ordem === 'nome'
+          ? a.nome.localeCompare(b.nome)
+          : Number(b.destaque) - Number(a.destaque),
+  )
+  const titulo = categoria || 'Nossa coleção'
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
-      <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <>
+      <section className="catalog-hero">
+        <img src="/images/editorial-ivory.png" alt="" />
         <div>
-          <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
-            Coleção
-          </p>
-
-          <h1 className="font-display text-5xl font-semibold">
-            Produtos Perussi
-          </h1>
-
-          <p className="mt-4 max-w-2xl text-zinc-600 dark:text-zinc-300">
-            Peças selecionadas com acabamento sofisticado e estética
-            minimalista.
-          </p>
+          <p className="eyebrow">Perussi</p>
+          <h1>{titulo}</h1>
+          <p>Seu estilo. Sua essência.</p>
         </div>
-
-        {mensagem && (
-          <div className="rounded-full border border-[#b98b7d]/30 bg-[#f2ddd5] px-5 py-3 text-sm text-zinc-900 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
-            {mensagem}
-          </div>
-        )}
-      </div>
-
-      <div className="mb-10 rounded-[2rem] border border-black/10 bg-white/70 p-5 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
-        <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-          <input
-            value={busca}
-            onChange={(event) => setBusca(event.target.value)}
-            placeholder="Buscar por nome, descrição ou categoria..."
-            className="w-full rounded-full border border-black/10 bg-white px-5 py-3 text-sm outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
-          />
-
-          <select
-            value={categoriaSelecionada}
-            onChange={(event) => setCategoriaSelecionada(event.target.value)}
-            className="w-full rounded-full border border-black/10 bg-white px-5 py-3 text-sm outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+      </section>
+      <section className="store-section catalog-section">
+        <nav className="breadcrumb" aria-label="Localização">
+          <Link to="/">Início</Link>
+          <span>/</span>
+          <span>{titulo}</span>
+        </nav>
+        <div className="catalog-layout">
+          <button
+            className="filter-toggle button button-outline"
+            aria-expanded={filtros}
+            aria-controls="catalog-filters"
+            onClick={() => setFiltros(!filtros)}
           >
-            {categorias.map((categoria) => (
-              <option key={categoria} value={categoria}>
-                {categoria}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {carregando ? (
-        <p className="text-zinc-500">Carregando produtos...</p>
-      ) : produtosFiltrados.length === 0 ? (
-        <div className="rounded-[2rem] border border-black/10 bg-white/70 p-10 text-center shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
-          <h2 className="font-display text-3xl font-semibold">
-            Nenhum produto encontrado
-          </h2>
-
-          <p className="mt-3 text-zinc-600 dark:text-zinc-300">
-            Tente buscar por outro nome ou selecionar outra categoria.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {produtosFiltrados.map((produto) => {
-            const favorito = favoritos.includes(produto.id)
-            const primeiraVariacao = produto.variacoes[0]
-            const temEstoque = produto.variacoes.some(
-              (variacao) => variacao.estoque > 0,
-            )
-            const precoComDesconto =
-              produto.preco *
-              (1 - (produto.desconto || 0) / 100)
-
-            return (
-              <article
-                key={produto.id}
-                className="group overflow-hidden rounded-[2rem] border border-black/10 bg-white/70 shadow-xl shadow-black/5 transition hover:-translate-y-1 hover:shadow-2xl dark:border-white/10 dark:bg-white/5"
+            {filtros ? 'Fechar filtros' : 'Filtrar coleção'}{' '}
+            <Icon name={filtros ? 'close' : 'menu'} />
+          </button>
+          <aside
+            id="catalog-filters"
+            className={`catalog-filters ${filtros ? 'filters-open' : ''}`}
+          >
+            <p className="eyebrow">Filtrar por</p>
+            <label htmlFor="catalog-search">Buscar</label>
+            <input
+              id="catalog-search"
+              type="search"
+              value={busca}
+              onChange={(e) => filtro('busca', e.target.value)}
+              placeholder="Nome ou descrição"
+            />
+            <label htmlFor="category">Categoria</label>
+            <select
+              id="category"
+              value={categoria}
+              onChange={(e) => filtro('categoria', e.target.value)}
+            >
+              <option value="">Todas as peças</option>
+              {categoria && !categorias.includes(categoria) && (
+                <option>{categoria}</option>
+              )}
+              {categorias.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <label htmlFor="size-filter">Tamanho</label>
+            <select
+              id="size-filter"
+              value={tamanho}
+              onChange={(e) => setTamanho(e.target.value)}
+            >
+              <option value="">Todos os tamanhos</option>
+              {tamanhos.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+            <label htmlFor="color-filter">Cor</label>
+            <select
+              id="color-filter"
+              value={cor}
+              onChange={(e) => setCor(e.target.value)}
+            >
+              <option value="">Todas as cores</option>
+              {cores.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            {(busca || categoria || tamanho || cor) && (
+              <button
+                className="text-link"
+                onClick={() => {
+                  setParams({})
+                  setTamanho('')
+                  setCor('')
+                }}
               >
-                <div className="relative aspect-[4/5] overflow-hidden bg-[#efe6df] dark:bg-zinc-900">
-                  <Link to={`/produtos/${produto.id}`} className="block h-full">
-                    {produto.imagemUrl ? (
-                      <img
-                        src={produto.imagemUrl}
-                        alt={produto.nome}
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#f2ddd5] via-[#efe6df] to-[#b98b7d]/40 p-8 text-center dark:from-zinc-900 dark:via-zinc-800 dark:to-[#b98b7d]/30">
-                        <div>
-                          <p className="text-xs uppercase tracking-[0.35em] text-[#b98b7d]">
-                            Perussi
-                          </p>
-
-                          <h2 className="font-display mt-4 text-4xl font-semibold text-zinc-950 dark:text-zinc-50">
-                            {produto.nome}
-                          </h2>
-                        </div>
-                      </div>
-                    )}
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => alternarFavorito(produto.id)}
-                    className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-xl backdrop-blur transition hover:text-[#b98b7d] dark:bg-zinc-950/70"
-                  >
-                    {favorito ? '♥' : '♡'}
-                  </button>
-                </div>
-
-                <div className="p-6">
-                  <Link to={`/produtos/${produto.id}`} className="block">
-                    <p className="mb-2 text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
-                      {produto.categoria}
-                    </p>
-
-                    <h2 className="font-display text-2xl font-semibold">
-                      {produto.nome}
-                    </h2>
-
-                    <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-300">
-                      {produto.descricao}
-                    </p>
-
-                    {primeiraVariacao && (
-                      <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-                        {primeiraVariacao.tamanho} · {primeiraVariacao.cor}
-                      </p>
-                    )}
-                  </Link>
-
-                  <div className="mt-6 flex items-center justify-between gap-4">
-                    <div>
-                      {produto.desconto > 0 && (
-                        <p className="text-sm text-zinc-500 line-through">
-                          R$ {produto.preco.toFixed(2).replace('.', ',')}
-                        </p>
-                      )}
-
-                      <strong className="text-lg">
-                        R$ {precoComDesconto.toFixed(2).replace('.', ',')}
-                      </strong>
-
-                      {produto.desconto > 0 && (
-                        <span className="ml-2 rounded-full bg-red-500 px-2 py-1 text-xs text-white">
-                          -{produto.desconto}%
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => adicionarAoCarrinho(produto)}
-                      disabled={!temEstoque}
-                      className="rounded-full bg-zinc-950 px-5 py-2 text-sm text-white transition hover:bg-[#b98b7d] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-zinc-950"
-                    >
-                      {temEstoque ? 'Adicionar' : 'Sem estoque'}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+                Limpar filtros ×
+              </button>
+            )}
+          </aside>
+          <div className="catalog-results">
+            <div className="catalog-toolbar">
+              <h2>
+                {titulo} <span>({filtrados.length} peças)</span>
+              </h2>
+              <label>
+                Ordenar por{' '}
+                <select
+                  value={ordem}
+                  onChange={(e) => setOrdem(e.target.value)}
+                >
+                  <option value="selecao">Destaques</option>
+                  <option value="menor">Menor preço</option>
+                  <option value="maior">Maior preço</option>
+                  <option value="nome">Nome</option>
+                </select>
+              </label>
+            </div>
+            {carregando ? (
+              <p className="empty-state" role="status">
+                Carregando a coleção…
+              </p>
+            ) : erro ? (
+              <div className="empty-state">
+                <h2>A coleção não carregou.</h2>
+                <button
+                  className="button"
+                  onClick={() => setTentativa((n) => n + 1)}
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : filtrados.length === 0 ? (
+              <div className="empty-state">
+                <h2>Nenhuma peça encontrada</h2>
+                <p>Experimente outra busca ou categoria.</p>
+              </div>
+            ) : (
+              <div className="product-grid">
+                {filtrados.map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    produto={p}
+                    favorito={favoritos.includes(p.id)}
+                    busy={ocupado === p.id}
+                    onFavorite={() => executar(p, true)}
+                    onAdd={() => executar(p, false)}
+                  />
+                ))}
+              </div>
+            )}
+            <Editorial compact />
+          </div>
         </div>
-      )}
-    </section>
+      </section>
+    </>
   )
 }

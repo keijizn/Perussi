@@ -66,6 +66,36 @@ class PaymentSecurityTest {
         verify(webhook).processarWebhook(anyMap());
     }
     @Autowired MockMvc mvc;
+    @Test void anonymousCannotSubmitCardOrReadConfiguration() throws Exception {
+        mvc.perform(post("/pagamentos/cartao").contentType("application/json").content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/pagamentos/" + UUID.randomUUID() + "/configuracao"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(pagamentos);
+    }
+
+    @Test @WithMockUser(username = "cliente@example.com")
+    void invalidInstallmentsOrMissingTokenNeverReachPaymentService() throws Exception {
+        for (String token : new String[]{"", "test-token-123"}) {
+            mvc.perform(post("/pagamentos/cartao").contentType("application/json")
+                    .content("""
+                    {"pedidoId":"%s","token":"%s","bandeira":"master","parcelas":7,
+                     "documentoTipo":"CPF","documentoNumero":"12345678909"}
+                    """.formatted(UUID.randomUUID(), token))).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(pagamentos);
+    }
+
+    @Test @WithMockUser(username = "cliente@example.com")
+    void validTokenizedCardUsesAuthenticatedIdentity() throws Exception {
+        var id = UUID.randomUUID();
+        mvc.perform(post("/pagamentos/cartao").contentType("application/json")
+                .content("""
+                {"pedidoId":"%s","token":"test-token-123","bandeira":"master","parcelas":6,
+                 "documentoTipo":"CPF","documentoNumero":"12345678909"}
+                """.formatted(id))).andExpect(status().isOk());
+        verify(pagamentos).criarCartao(eq("cliente@example.com"), argThat(dto -> dto.pedidoId().equals(id) && dto.parcelas() == 6));
+    }
     @MockBean PedidoService pedidos;
     @MockBean PagamentoService pagamentos;
     @MockBean JwtService jwt;

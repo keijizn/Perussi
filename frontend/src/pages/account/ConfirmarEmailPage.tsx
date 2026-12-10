@@ -28,12 +28,12 @@ export default function ConfirmarEmailPage() {
       setErro(isAxiosError(error) ? error.response?.data?.erro || 'Não foi possível confirmar. Tente novamente.' : 'Não foi possível confirmar.')
     } finally { setEnviando(false) }
   }
-  return <section className="mx-auto max-w-xl px-6 py-16">
+  return <section className="page-container mx-auto max-w-xl px-6 py-16">
     <h1 className="font-display text-4xl">{confirmado ? 'E-mail confirmado!' : 'Confirme seu e-mail'}</h1>
     <p className="mt-5">{confirmado ? 'A confirmação foi concluída. Entre na conta deste e-mail para continuar sua compra.' : 'Clique abaixo para confirmar o e-mail da sua conta Perussi. O link vale por 30 minutos e pode ser usado uma vez.'}</p>
     {!valido && <p role="alert" className="mt-5">Link inválido. Entre na sua conta e peça outro link pelo perfil.</p>}
     {erro && <p role="alert" className="mt-5 text-red-700 dark:text-red-300">{erro}</p>}
-    {!confirmado && valido && <button disabled={enviando} onClick={confirmar} className="mt-6 rounded-full bg-zinc-950 px-6 py-3 text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950">{enviando ? 'Confirmando...' : 'Confirmar meu e-mail'}</button>}
+    {!confirmado && valido && <button disabled={enviando} onClick={confirmar} className="mt-6 action-button bg-[var(--ink)] px-6 py-3 text-white disabled:opacity-50 dark:bg-[var(--ink)] dark:text-[var(--paper)]">{enviando ? 'Confirmando...' : 'Confirmar meu e-mail'}</button>}
     <div className="mt-6 flex gap-5 text-sm underline">
       <Link to={isAuthenticated ? '/perfil' : '/login'}>{isAuthenticated ? 'Ir ao perfil' : 'Entrar na conta'}</Link>
       {confirmado && isAuthenticated && <Link to="/carrinho">Voltar ao carrinho</Link>}

@@ -62,14 +62,14 @@ export default function ConfirmacaoEmail({ onChange }: { onChange?: (confirmado:
     } finally { setEnviando(false) }
   }
   const segundos = Math.max(0, Math.ceil((aguardarAte - agora) / 1000))
-  return <aside className="mb-8 rounded-2xl border border-black/10 bg-white/70 p-5 dark:border-white/10 dark:bg-white/5" aria-label="Confirmação do e-mail">
+  return <aside className="mb-8 rounded-none page-panel p-5" aria-label="Confirmação do e-mail">
     <p className="font-medium">{situacao?.confirmado ? 'E-mail confirmado' : 'Confirme seu e-mail'}</p>
     {situacao?.confirmado ? <p className="mt-2 break-all text-sm">{situacao.email}</p> : <>
       <p className="mt-2 text-sm">Para finalizar a compra, confirme seu e-mail pelo link enviado após o cadastro. Seus itens permanecem no carrinho.</p>
       {situacao && <p className="mt-2 break-all text-sm">{situacao.email}</p>}
       {situacao && !situacao.envioDisponivel && <p className="mt-2 text-sm">O envio está temporariamente indisponível. Tente novamente mais tarde.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
-        <button type="button" onClick={reenviar} disabled={enviando || segundos > 0 || !situacao?.envioDisponivel} className="rounded-full bg-zinc-950 px-5 py-3 text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950">{enviando ? 'Enviando...' : segundos ? `Reenviar em ${segundos}s` : 'Reenviar confirmação'}</button>
+        <button type="button" onClick={reenviar} disabled={enviando || segundos > 0 || !situacao?.envioDisponivel} className="rounded-none bg-[var(--ink)] px-5 py-3 text-white disabled:opacity-50 dark:bg-[var(--ink)] dark:text-[var(--paper)]">{enviando ? 'Enviando...' : segundos ? `Reenviar em ${segundos}s` : 'Reenviar confirmação'}</button>
         <button type="button" onClick={consultar} disabled={consultando} className="underline disabled:opacity-50">{consultando ? 'Verificando...' : 'Já confirmei / atualizar situação'}</button>
         <Link to="/perfil" className="underline">Corrigir e-mail no perfil</Link>
       </div>

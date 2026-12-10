@@ -45,6 +45,9 @@ public class Pedido {
     // Persist provider choice before the first remote call, including uncertain outcomes.
     private String pagamentoApi;
 
+    // Hash of the tokenized request: retries must not change an uncertain charge.
+    private String pagamentoTentativaHash;
+
     @Column(nullable = false)
     private String cep;
 

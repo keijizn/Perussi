@@ -19,6 +19,65 @@ public class PagamentoService {
     private final PixGateway gateway;
     private final TransactionTemplate tx;
 
+    @org.springframework.beans.factory.annotation.Value("${mercadopago.cartao-habilitado:false}")
+    private boolean cartaoHabilitado;
+    @org.springframework.beans.factory.annotation.Value("${mercadopago.orders-public-key:}")
+    private String ordersPublicKey = "";
+
+    public record ConfiguracaoPagamento(boolean cartaoHabilitado, String publicKey, int maxParcelas,
+                                         String metodo, boolean iniciado, String email) {}
+
+    public ConfiguracaoPagamento configuracao(String email, UUID id) {
+        return tx.execute(ignored -> {
+            Pedido pedido = bloquear(id);
+            validarDono(pedido, email);
+            boolean enabled = cartaoHabilitado && !ordersPublicKey.isBlank();
+            boolean iniciado = Boolean.TRUE.equals(pedido.getPagamentoSolicitado())
+                    || pedido.getMercadoPagoPaymentId() != null;
+            return new ConfiguracaoPagamento(enabled, enabled ? ordersPublicKey : "", 6,
+                    iniciado ? ("CARTAO".equals(pedido.getMetodoPagamento()) ? "CARTAO" : "PIX") : null,
+                    iniciado, pedido.getUsuario().getEmail());
+        });
+    }
+
+    public PagamentoResponseDTO criarCartao(String email, CriarCartaoDTO dto) {
+        if (!cartaoHabilitado || ordersPublicKey.isBlank()) {
+            throw erro(HttpStatus.SERVICE_UNAVAILABLE, "Pagamento por cartão ainda não está habilitado.");
+        }
+        String fingerprint = fingerprint(dto);
+        tx.executeWithoutResult(ignored -> {
+            Pedido pedido = bloquear(dto.pedidoId());
+            validarCriacao(pedido, email, "CARTAO");
+            if (Boolean.TRUE.equals(pedido.getPagamentoSolicitado())
+                    && pedido.getMercadoPagoPaymentId() == null
+                    && !fingerprint.equals(pedido.getPagamentoTentativaHash())) {
+                throw erro(HttpStatus.CONFLICT, "Já existe uma tentativa em análise. Acompanhe em Meus Pedidos.");
+            }
+            gateway.prepararCartao();
+            pedido.setPagamentoApi("orders");
+            pedido.setMetodoPagamento("CARTAO");
+            pedido.setPagamentoTentativaHash(fingerprint);
+            pedido.setPagamentoSolicitado(true);
+        });
+        return tx.execute(ignored -> {
+            Pedido pedido = bloquear(dto.pedidoId());
+            validarCriacao(pedido, email, "CARTAO");
+            PixGateway.Pagamento pagamento = pedido.getMercadoPagoPaymentId() == null
+                    ? gateway.criarCartao(pedido, dto) : gateway.consultar(pedido.getMercadoPagoPaymentId());
+            aplicar(pedido, pagamento);
+            return new PagamentoResponseDTO(pagamento.id(), pagamento.status(), null, null);
+        });
+    }
+
+    private String fingerprint(CriarCartaoDTO dto) {
+        try {
+            String request = String.join("|", dto.token(), dto.bandeira(), Integer.toString(dto.parcelas()),
+                    dto.documentoTipo(), dto.documentoNumero());
+            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(request.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
     public PagamentoService(PedidoRepository pedidos, ProdutoVariacaoRepository variacoes,
                             PixGateway gateway, PlatformTransactionManager manager) {
         this.pedidos = pedidos;
@@ -28,11 +87,14 @@ public class PagamentoService {
     }
 
     public PagamentoResponseDTO criarPagamento(String email, CriarPagamentoDTO dto) {
+        if (!"PIX".equalsIgnoreCase(dto.metodoPagamento()))
+            throw erro(HttpStatus.BAD_REQUEST, "Use o formulário seguro para pagar com cartão.");
         // Commit intent BEFORE talking to the provider, so a timeout cannot release stock blindly.
         tx.executeWithoutResult(ignored -> {
             Pedido pedido = bloquear(dto.pedidoId());
             validarCriacao(pedido, email, dto.metodoPagamento());
             gateway.preparar(pedido);
+            pedido.setMetodoPagamento("PIX");
             pedido.setPagamentoSolicitado(true);
         });
         return tx.execute(ignored -> {
@@ -47,18 +109,27 @@ public class PagamentoService {
     }
 
     private void validarCriacao(Pedido pedido, String email, String metodo) {
-        if (!pedido.getUsuario().getEmail().equals(email)) {
-            throw erro(HttpStatus.FORBIDDEN, "Você não possui acesso a este pedido");
-        }
+        validarDono(pedido, email);
         if (pedido.getStatus() != StatusPedido.PENDENTE) {
             throw erro(HttpStatus.BAD_REQUEST, "Apenas pedidos pendentes podem gerar pagamento");
         }
         if (pedido.getReservaExpiraEm() != null && !pedido.getReservaExpiraEm().isAfter(LocalDateTime.now())) {
             throw erro(HttpStatus.CONFLICT, "O prazo da reserva terminou. Acompanhe o status do pedido.");
         }
-        if (!"PIX".equalsIgnoreCase(metodo)) {
-            throw erro(HttpStatus.BAD_REQUEST, "Apenas PIX está habilitado");
+        if (!Set.of("PIX", "CARTAO").contains(metodo == null ? "" : metodo.toUpperCase(Locale.ROOT))) {
+            throw erro(HttpStatus.BAD_REQUEST, "Método de pagamento inválido");
         }
+        if (Boolean.TRUE.equals(pedido.getPagamentoSolicitado()) || pedido.getMercadoPagoPaymentId() != null) {
+            String existente = "CARTAO".equals(pedido.getMetodoPagamento()) ? "CARTAO" : "PIX";
+            if (!existente.equalsIgnoreCase(metodo)) {
+                throw erro(HttpStatus.CONFLICT, "Este pedido já possui um pagamento iniciado por outro método.");
+            }
+        }
+    }
+
+    private void validarDono(Pedido pedido, String email) {
+        if (!pedido.getUsuario().getEmail().equals(email))
+            throw erro(HttpStatus.FORBIDDEN, "Você não possui acesso a este pedido");
     }
 
     public Pedido cancelar(UUID id) {
@@ -97,7 +168,7 @@ public class PagamentoService {
             if (!terminalSemCobranca(pagamento.status())) pagamento = gateway.cancelar(pagamento.id());
             aplicar(pedido, pagamento);
             if (pedido.getStatus() == StatusPedido.PAGO || pedido.getStatus() == StatusPedido.CANCELADO) return pedido;
-            throw erro(HttpStatus.SERVICE_UNAVAILABLE, "PIX ainda ativo. Estoque permanece reservado.");
+            throw erro(HttpStatus.SERVICE_UNAVAILABLE, "Pagamento ainda ativo. Estoque permanece reservado.");
         }
         liberar(pedido);
         return pedido;
@@ -140,6 +211,7 @@ public class PagamentoService {
         boolean referenciaCorreta = pedido.getId().toString().equals(pagamento.referencia());
         if ((!idConhecido && !referenciaCorreta)
                 || (pedido.getMercadoPagoPaymentId() != null && !idConhecido)
+                || (pedido.getMetodoPagamento() != null && !pedido.getMetodoPagamento().equals(pagamento.metodo()))
                 || pagamento.total() == null || pedido.getTotal().compareTo(pagamento.total()) != 0) {
             throw erro(HttpStatus.CONFLICT, "Pagamento divergente; conciliação manual necessária");
         }
@@ -149,7 +221,7 @@ public class PagamentoService {
         validarVinculo(pedido, pagamento);
         pedido.setMercadoPagoPaymentId(pagamento.id());
         pedido.setMercadoPagoStatus(pagamento.status());
-        pedido.setMetodoPagamento("PIX");
+        pedido.setMetodoPagamento(pagamento.metodo());
         if (pedido.getStatus() != StatusPedido.PENDENTE) {
             if (pedido.getStatus() == StatusPedido.CANCELADO && "approved".equals(pagamento.status())) {
                 log.error("Pagamento aprovado após cancelamento do pedido {}: revisar e estornar manualmente", pedido.getId());

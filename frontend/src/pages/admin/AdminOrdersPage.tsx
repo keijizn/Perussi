@@ -79,9 +79,9 @@ export default function AdminOrdersPage() {
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
+    <section className="page-container mx-auto max-w-7xl px-6 py-14">
       <div className="mb-10">
-        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
+        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[var(--accent)]">
           Administração
         </p>
 
@@ -93,7 +93,7 @@ export default function AdminOrdersPage() {
       </div>
 
       {mensagem && (
-        <div className="mb-8 rounded-2xl bg-[#f2ddd5] px-5 py-3 text-sm text-zinc-900 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
+        <div className="mb-8 rounded-none bg-[var(--surface)] px-5 py-3 text-sm text-zinc-900 dark:bg-[var(--surface)] dark:text-zinc-100">
           {mensagem}
         </div>
       )}
@@ -101,7 +101,7 @@ export default function AdminOrdersPage() {
       {carregando ? (
         <p className="text-zinc-500">Carregando pedidos...</p>
       ) : pedidos.length === 0 ? (
-        <div className="rounded-[2rem] border border-black/10 bg-white/70 p-10 text-center shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+        <div className="page-panel p-10 text-center">
           <h2 className="font-display text-3xl font-semibold">
             Nenhum pedido encontrado
           </h2>
@@ -115,11 +115,11 @@ export default function AdminOrdersPage() {
           {pedidos.map((pedido) => (
             <article
               key={pedido.id}
-              className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5"
+              className="page-panel p-6"
             >
               <div className="flex flex-col gap-5 border-b border-black/10 pb-5 dark:border-white/10 md:flex-row md:items-start md:justify-between">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
+                  <p className="text-xs uppercase tracking-[0.25em] text-[var(--accent)]">
                     Pedido
                   </p>
 
@@ -133,7 +133,7 @@ export default function AdminOrdersPage() {
                 </div>
 
                 <div className="flex flex-col gap-3 md:items-end">
-                  <span className="rounded-full bg-[#f2ddd5] px-4 py-2 text-sm font-medium text-zinc-950 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
+                  <span className="rounded-none bg-[var(--surface)] px-4 py-2 text-sm font-medium text-zinc-950 dark:bg-[var(--surface)] dark:text-zinc-100">
                     {pedido.status}
                   </span>
 
@@ -154,7 +154,7 @@ export default function AdminOrdersPage() {
                   {pedido.itens.map((item) => (
                     <div
                       key={`${pedido.id}-${item.produtoId}-${item.tamanho}-${item.cor}`}
-                      className="flex justify-between gap-4 rounded-2xl bg-black/5 p-4 dark:bg-white/5"
+                      className="flex justify-between gap-4 rounded-none bg-black/5 p-4 dark:bg-white/5"
                     >
                       <div>
                         <h3 className="font-display text-xl font-semibold">
@@ -177,8 +177,8 @@ export default function AdminOrdersPage() {
                 </div>
 
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-black/10 p-4 text-sm dark:border-white/10">
-                    <p className="mb-2 text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
+                  <div className="rounded-none border border-black/10 p-4 text-sm dark:border-white/10">
+                    <p className="mb-2 text-xs uppercase tracking-[0.25em] text-[var(--accent)]">
                       Entrega
                     </p>
 
@@ -197,8 +197,8 @@ export default function AdminOrdersPage() {
                     <p>CEP: {pedido.cep}</p>
                   </div>
 
-                  <div className="rounded-2xl border border-black/10 p-4 dark:border-white/10">
-                    <p className="mb-3 text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
+                  <div className="rounded-none border border-black/10 p-4 dark:border-white/10">
+                    <p className="mb-3 text-xs uppercase tracking-[0.25em] text-[var(--accent)]">
                       Alterar status
                     </p>
 
@@ -207,7 +207,7 @@ export default function AdminOrdersPage() {
                       onChange={(event) =>
                         atualizarStatus(pedido.id, event.target.value)
                       }
-                      className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                      className="w-full rounded-none form-field px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)]"
                     >
                       {(proximosStatus[pedido.status] || [pedido.status]).map((status) => (
                         <option key={status} value={status}>

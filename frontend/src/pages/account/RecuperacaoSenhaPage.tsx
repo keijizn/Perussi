@@ -43,8 +43,8 @@ export default function RecuperacaoSenhaPage({ redefinir = false }: { redefinir?
       setErro(status === 429 ? 'Muitas tentativas. Aguarde 15 minutos.' : status === 503 ? 'Recuperação de senha temporariamente indisponível. Tente novamente mais tarde.' : redefinir && status === 400 ? 'Link inválido, expirado ou já utilizado. Solicite um novo link.' : 'Não foi possível concluir. Tente novamente.')
     } finally { setOcupado(false) }
   }
-  const input = 'mt-2 w-full rounded-2xl border border-black/10 bg-white px-4 py-3 dark:border-white/10 dark:bg-zinc-900'
-  return <section className="mx-auto max-w-lg px-6 py-16">
+  const input = 'mt-2 w-full rounded-none form-field px-4 py-3'
+  return <section className="page-container auth-page mx-auto max-w-lg px-6 py-16">
     <h1 className="font-display text-4xl">{redefinir ? 'Criar nova senha' : 'Esqueci minha senha'}</h1>
     <p className="mt-4">{redefinir ? 'Escolha uma senha com pelo menos 6 caracteres.' : 'Informe o email da sua conta para receber um link válido por 15 minutos.'}</p>
     {redefinir && !tokenValido ? <p role="alert" className="mt-6">Link inválido. Solicite um novo link abaixo.</p> :
@@ -55,7 +55,7 @@ export default function RecuperacaoSenhaPage({ redefinir = false }: { redefinir?
         </> : <label className="block">Email<input className={input} type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>}
         {erro && <p role="alert">{erro}</p>}
         {mensagem && <p role="status">{mensagem}</p>}
-        <button disabled={ocupado} className="w-full rounded-full bg-zinc-950 px-6 py-3 text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950">{ocupado ? 'Aguarde...' : redefinir ? 'Salvar nova senha' : 'Enviar link'}</button>
+        <button disabled={ocupado} className="w-full action-button bg-[var(--ink)] px-6 py-3 text-white disabled:opacity-50 dark:bg-[var(--ink)] dark:text-[var(--paper)]">{ocupado ? 'Aguarde...' : redefinir ? 'Salvar nova senha' : 'Enviar link'}</button>
       </form>}
     <div className="mt-6 flex flex-wrap gap-6 text-sm underline">
       <Link to="/login">Voltar ao login</Link>

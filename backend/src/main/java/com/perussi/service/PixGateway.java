@@ -6,7 +6,16 @@ import java.util.Optional;
 
 public interface PixGateway {
     record Pagamento(String id, String status, BigDecimal total, String referencia,
-                     String qrCode, String qrCodeBase64) {}
+                     String qrCode, String qrCodeBase64, String metodo) {
+        public Pagamento(String id, String status, BigDecimal total, String referencia,
+                         String qrCode, String qrCodeBase64) {
+            this(id, status, total, referencia, qrCode, qrCodeBase64, "PIX");
+        }
+    }
+    default Pagamento criarCartao(Pedido pedido, com.perussi.dto.CriarCartaoDTO dto) {
+        throw new UnsupportedOperationException("Cartão indisponível");
+    }
+    default void prepararCartao() {}
     Pagamento criar(Pedido pedido);
     default void preparar(Pedido pedido) {}
     default Optional<Pagamento> recuperar(Pedido pedido) { return recuperar(pedido.getId().toString()); }

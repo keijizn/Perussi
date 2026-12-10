@@ -1,403 +1,337 @@
-import { useNotification } from '../../contexts/NotificationContext'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNotification } from '../../contexts/NotificationContext'
+import CardPaymentForm, {
+  type CardTokenData,
+} from '../../components/CardPaymentForm'
 import { api } from '../../services/api'
 
-function formatarNumeroCartao(valor: string) {
-  return valor
-    .replace(/\D/g, '')
-    .slice(0, 16)
-    .replace(/(.{4})/g, '$1 ')
-    .trim()
-}
-
-function formatarValidade(valor: string) {
-  const numeros = valor.replace(/\D/g, '').slice(0, 4)
-
-  if (numeros.length <= 2) {
-    return numeros
-  }
-
-  return `${numeros.slice(0, 2)}/${numeros.slice(2)}`
-}
-
-function formatarCvv(valor: string) {
-  return valor.replace(/\D/g, '').slice(0, 4)
-}
-
-type PagamentoPix = {
+type Payment = {
   paymentId: string
   status: string
-  qrCode: string
-  qrCodeBase64: string
+  qrCode?: string
+  qrCodeBase64?: string
+}
+type Config = {
+  cartaoHabilitado: boolean
+  publicKey: string
+  maxParcelas: number
+  metodo: string | null
+  iniciado: boolean
+  email: string
+}
+type Summary = {
+  subtotal: number
+  frete: number | null
+  total: number
+  metodoPagamento?: string
 }
 
 export default function PaymentPage() {
   const notificar = useNotification()
   const { pedidoId } = useParams()
   const navigate = useNavigate()
-
-  const [resumo, setResumo] = useState<{ subtotal: number; frete: number | null; total: number } | null>(null)
-  const [metodoPagamento, setMetodoPagamento] = useState('PIX')
+  const [resumo, setResumo] = useState<Summary | null>(null)
+  const [config, setConfig] = useState<Config | null>(null)
+  const [metodo, setMetodo] = useState('PIX')
+  const [iniciado, setIniciado] = useState(false)
   const [carregando, setCarregando] = useState(false)
-  const [numeroCartao, setNumeroCartao] = useState('')
-  const [nomeTitular, setNomeTitular] = useState('')
-  const [validade, setValidade] = useState('')
-  const [cvv, setCvv] = useState('')
-  const [mensagem, setMensagem] = useState('')
   const [verificando, setVerificando] = useState(true)
-  const [pagamentoPix, setPagamentoPix] = useState<PagamentoPix | null>(null)
-  const [reservaEncerrada, setReservaEncerrada] = useState(false)
-  const consultandoPix = useRef(false)
+  const [mensagem, setMensagem] = useState('')
+  const [pagamento, setPagamento] = useState<Payment | null>(null)
+  const [retryCard, setRetryCard] = useState(false)
+  const busy = useRef(false)
+  const lastCard = useRef<CardTokenData | null>(null)
   const resultadoNotificado = useRef(false)
-
-  const mostrarResultado = useCallback((status: string) => {
-    if (resultadoNotificado.current) return
-    resultadoNotificado.current = true
-    if (['PAGO', 'ENVIADO', 'ENTREGUE', 'approved'].includes(status)) {
-      notificar('Pagamento aprovado! Sua compra está confirmada.')
-    } else if (['CANCELADO', 'cancelled', 'rejected'].includes(status)) {
-      notificar('Pagamento não concluído. Confira a situação em Meus Pedidos.', 'erro')
-    }
-    navigate('/meus-pedidos')
-  }, [navigate, notificar])
+  const mostrarResultado = useCallback(
+    (status: string) => {
+      if (resultadoNotificado.current) return
+      resultadoNotificado.current = true
+      const approved = ['PAGO', 'ENVIADO', 'ENTREGUE', 'approved'].includes(
+        status,
+      )
+      notificar(
+        approved
+          ? 'Pagamento aprovado! Sua compra está confirmada.'
+          : 'Pagamento não concluído. Confira a situação em Meus Pedidos.',
+        approved ? 'sucesso' : 'erro',
+      )
+      navigate('/meus-pedidos')
+    },
+    [navigate, notificar],
+  )
 
   useEffect(() => {
-    let cancelado = false
+    let disposed = false
     resultadoNotificado.current = false
+    lastCard.current = null
     setVerificando(true)
     setResumo(null)
-    setPagamentoPix(null)
-    setReservaEncerrada(false)
-    async function verificarPedido() {
+    setConfig(null)
+    setPagamento(null)
+    setIniciado(false)
+    setRetryCard(false)
+    setMensagem('')
+    async function load() {
       try {
-        const response = await api.get(`/pedidos/${pedidoId}/meu`)
-
-        if (cancelado) return
-        if (response.data.status !== 'PENDENTE') {
-          mostrarResultado(response.data.status)
+        const order = await api.get(`/pedidos/${pedidoId}/meu`)
+        if (disposed) return
+        if (order.data.status !== 'PENDENTE') {
+          mostrarResultado(order.data.status)
           return
         }
-        setResumo(response.data)
+        setResumo(order.data)
+        try {
+          const response = await api.get<Config>(
+            `/pagamentos/${pedidoId}/configuracao`,
+          )
+          if (disposed) return
+          setConfig(response.data)
+          setIniciado(response.data.iniciado)
+          setMetodo(response.data.metodo || 'PIX')
+        } catch {
+          if (!disposed) {
+            setMetodo(order.data.metodoPagamento || 'PIX')
+            setIniciado(Boolean(order.data.metodoPagamento))
+            setMensagem(
+              'Cartão indisponível no momento. O PIX continua disponível para novos pagamentos.',
+            )
+          }
+        }
       } catch {
-        if (!cancelado) navigate('/meus-pedidos')
+        if (!disposed)
+          setMensagem(
+            'Não foi possível carregar o pedido. Volte para Meus Pedidos e tente novamente.',
+          )
       } finally {
-        if (!cancelado) setVerificando(false)
+        if (!disposed) setVerificando(false)
       }
     }
-
-    verificarPedido()
-    return () => { cancelado = true }
-  }, [pedidoId, navigate, mostrarResultado])
+    void load()
+    return () => {
+      disposed = true
+      lastCard.current = null
+    }
+  }, [pedidoId, mostrarResultado])
 
   useEffect(() => {
-    if (!verificando && resumo && metodoPagamento === 'PIX' && !pagamentoPix) {
-      gerarPix()
-    }
-  }, [verificando, metodoPagamento, resumo])
-
-  async function gerarPix() {
-    if (consultandoPix.current || reservaEncerrada || !resumo || verificando) return
-    setMensagem('')
-    setPagamentoPix(null)
-
-    if (!pedidoId) {
-      setMensagem('Pedido inválido.')
-      return
-    }
-
-    try {
-      consultandoPix.current = true
-      setCarregando(true)
-
-      const response = await api.post('/pagamentos/criar', {
-        pedidoId,
-        metodoPagamento: 'PIX',
-      })
-
-      setPagamentoPix(response.data)
-      if (['approved', 'cancelled', 'rejected'].includes(response.data.status)) {
-        mostrarResultado(response.data.status)
-        return
+    if (!iniciado || !resumo) return
+    let disposed = false
+    let checking = false
+    const timer = window.setInterval(async () => {
+      if (checking || resultadoNotificado.current) return
+      checking = true
+      try {
+        const response = await api.get(`/pedidos/${pedidoId}/meu`)
+        if (!disposed && response.data.status !== 'PENDENTE')
+          mostrarResultado(response.data.status)
+      } catch {
+        /* Keep the existing payment and wait for the next check. */
+      } finally {
+        checking = false
       }
-      setMensagem('PIX disponível. Novas consultas recuperam o mesmo pagamento.')
+    }, 5000)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+    }
+  }, [iniciado, resumo, pedidoId, mostrarResultado])
+
+  async function pagar(card?: CardTokenData) {
+    if (busy.current || !resumo) return
+    busy.current = true
+    setCarregando(true)
+    setIniciado(true)
+    setRetryCard(false)
+    setMensagem('')
+    if (card) lastCard.current = card // Memory only: identical retry after timeout.
+    try {
+      const response = card
+        ? await api.post<Payment>('/pagamentos/cartao', { pedidoId, ...card })
+        : await api.post<Payment>('/pagamentos/criar', {
+            pedidoId,
+            metodoPagamento: 'PIX',
+          })
+      setPagamento(response.data)
+      lastCard.current = null
+      if (['approved', 'cancelled', 'rejected'].includes(response.data.status))
+        mostrarResultado(response.data.status)
+      else
+        setMensagem(
+          card
+            ? 'Pagamento enviado. Aguardando confirmação do Mercado Pago.'
+            : 'PIX disponível. A confirmação aparecerá automaticamente.',
+        )
     } catch (error: any) {
-      if (error.response?.status === 409) setReservaEncerrada(true)
-      setMensagem(error.response?.data?.erro || 'Erro ao consultar pagamento PIX.')
+      setMensagem(
+        error.response?.data?.erro ||
+          'Não foi possível confirmar o resultado. Acompanhe em Meus Pedidos ou consulte novamente; não crie outra cobrança.',
+      )
+      setRetryCard(Boolean(card) && error.response?.status !== 409)
     } finally {
-      consultandoPix.current = false
+      busy.current = false
       setCarregando(false)
     }
   }
 
-  useEffect(() => {
-    if (!pagamentoPix || !pedidoId) return
-    let cancelado = false
-    let consultando = false
-    const timer = window.setInterval(async () => {
-      if (consultando || resultadoNotificado.current) return
-      consultando = true
-      try {
-        const response = await api.get(`/pedidos/${pedidoId}/meu`)
-        if (!cancelado && response.data.status !== 'PENDENTE') mostrarResultado(response.data.status)
-      } catch {
-        if (!cancelado) setMensagem('Não foi possível atualizar o status. Consulte seus pedidos novamente.')
-      } finally {
-        consultando = false
-      }
-    }, 5000)
-    return () => { cancelado = true; window.clearInterval(timer) }
-  }, [pagamentoPix, pedidoId, mostrarResultado])
-
-  async function copiarCodigoPix() {
-    if (!pagamentoPix?.qrCode) return
-
+  async function copiarPix() {
+    if (!pagamento?.qrCode) return
     try {
-      await navigator.clipboard.writeText(pagamentoPix.qrCode)
+      await navigator.clipboard.writeText(pagamento.qrCode)
       notificar('Código PIX copiado.')
     } catch {
-      notificar('Não foi possível copiar. Selecione e copie o código PIX manualmente.', 'erro')
+      notificar('Selecione e copie o código PIX manualmente.', 'erro')
     }
   }
 
-  async function confirmarPagamento() {
-    setMensagem('')
-
-    if (metodoPagamento === 'PIX') {
-      await gerarPix()
-      return
-    }
-
-    setMensagem(
-      'Pagamento por cartão ainda será integrado com o Mercado Pago. Use PIX por enquanto.',
-    )
-  }
-
-  if (verificando) {
+  if (verificando)
     return (
-      <section className="mx-auto max-w-4xl px-6 py-14">
-        <p className="text-zinc-500">Verificando pedido...</p>
+      <section className="page-container py-14">
+        <p role="status">Verificando pedido...</p>
       </section>
     )
-  }
-
   return (
-    <section className="mx-auto max-w-4xl px-6 py-14">
-      <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
-        Pagamento
+    <section className="payment-page page-container mx-auto max-w-4xl px-6 py-14">
+      <p className="eyebrow">Pagamento</p>
+      <h1 className="font-display text-5xl">Finalizar pagamento</h1>
+      <p className="mt-3 text-[var(--muted)]">
+        Escolha como deseja concluir seu pedido.
       </p>
-
-      <h1 className="font-display text-5xl font-semibold">
-        Finalizar pagamento
-      </h1>
-
-      <p className="mt-3 text-zinc-600 dark:text-zinc-300">
-        Escolha uma forma de pagamento para concluir seu pedido.
-      </p>
-
-      {resumo && <div className="mt-6 space-y-2 rounded-2xl border border-black/10 p-4 dark:border-white/10">
-        <p>Produtos: R$ {resumo.subtotal.toFixed(2).replace('.', ',')}</p>
-        <p>Frete: {resumo.frete == null ? 'Não registrado (pedido anterior)' : `R$ ${resumo.frete.toFixed(2).replace('.', ',')}`}</p>
-        <p className="font-semibold">Total: R$ {resumo.total.toFixed(2).replace('.', ',')}</p>
-      </div>}
-      <div className="mt-8 rounded-[2rem] border border-black/10 bg-white/70 p-8 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
-        <label className="mb-4 block text-sm font-medium">
-          Método de pagamento
-        </label>
-
-        <div className="grid gap-3 md:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMetodoPagamento('PIX')
-              setMensagem('')
-            }}
-            className={`rounded-2xl border p-4 text-left transition ${metodoPagamento === 'PIX'
-              ? 'border-[#b98b7d] bg-[#f2ddd5] dark:bg-[#b98b7d]/20'
-              : 'border-black/10 dark:border-white/10'
-              }`}
-          >
-            <p className="font-medium">PIX</p>
-            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-              QR Code gerado pelo Mercado Pago
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMetodoPagamento('CARTAO')
-              setMensagem('')
-              setPagamentoPix(null)
-            }}
-            className={`rounded-2xl border p-4 text-left transition ${metodoPagamento === 'CARTAO'
-              ? 'border-[#b98b7d] bg-[#f2ddd5] dark:bg-[#b98b7d]/20'
-              : 'border-black/10 dark:border-white/10'
-              }`}
-          >
-            <p className="font-medium">Cartão de Crédito</p>
-            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-              Integração Mercado Pago em breve
-            </p>
-          </button>
-        </div>
-
-        {metodoPagamento === 'PIX' && (
-          <div className="mt-8 rounded-2xl border border-black/10 p-6 dark:border-white/10">
-            {pagamentoPix?.qrCode ? (
-              <>
-                {pagamentoPix.qrCodeBase64 && (
-                <div className="mx-auto flex h-64 w-64 items-center justify-center rounded-xl border border-black/10 bg-white p-4 text-center dark:border-white/10">
-                  <img
-                    src={`data:image/png;base64,${pagamentoPix.qrCodeBase64}`}
-                    alt="QR Code PIX"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-                )}
-
-                <p className="mt-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                  {pagamentoPix.qrCodeBase64 ? 'Escaneie o QR Code ou copie o código PIX abaixo.' : 'Copie o código PIX abaixo.'}
-                </p>
-
-                <div className="mt-4 rounded-2xl bg-black/5 p-4 dark:bg-white/5">
-                  <p className="break-all font-mono text-xs text-zinc-700 dark:text-zinc-300">
-                    {pagamentoPix.qrCode}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={copiarCodigoPix}
-                  className="mt-4 w-full rounded-full border border-black/10 px-6 py-3 text-sm font-medium transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
-                >
-                  Copiar código PIX
-                </button>
-
-                <p className="mt-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                  Status Mercado Pago: {pagamentoPix.status}
-                </p>
-              </>
-            ) : (
-              <div className="text-center">
-                <div className="mx-auto flex h-56 w-56 items-center justify-center rounded-xl border border-black/10 bg-white text-center dark:border-white/10">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
-                      PIX
-                    </p>
-                    <p className="mt-2 text-sm text-zinc-500">
-                      Clique em gerar pagamento para criar o QR Code.
-                    </p>
-                  </div>
-                </div>
-
-                <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-                  O QR Code será gerado com segurança pelo Mercado Pago.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {metodoPagamento === 'CARTAO' && (
-          <div className="mt-8 mb-6">
-            <div className="mx-auto max-w-md rounded-[2rem] bg-gradient-to-br from-zinc-900 via-zinc-800 to-[#b98b7d] p-6 text-white shadow-2xl">
-              <div className="flex justify-between">
-                <span className="text-sm opacity-70">Perussi</span>
-                <span className="font-semibold">CARTÃO</span>
-              </div>
-
-              <div className="mt-10 text-2xl tracking-widest">
-                {numeroCartao || '0000 0000 0000 0000'}
-              </div>
-
-              <div className="mt-8 flex justify-between">
-                <div>
-                  <p className="text-xs opacity-70">TITULAR</p>
-                  <p>{nomeTitular.toUpperCase() || 'SEU NOME'}</p>
-                </div>
-
-                <div>
-                  <p className="text-xs opacity-70">VALIDADE</p>
-                  <p>{validade || 'MM/AA'}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {metodoPagamento === 'CARTAO' && (
-          <div className="mt-8 space-y-4">
-            <input
-              value={numeroCartao}
-              onChange={(event) =>
-                setNumeroCartao(formatarNumeroCartao(event.target.value))
-              }
-              placeholder="Número do cartão"
-              className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
-            />
-
-            <input
-              value={nomeTitular}
-              onChange={(event) => setNomeTitular(event.target.value)}
-              placeholder="Nome do titular"
-              className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
-            />
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <input
-                value={validade}
-                onChange={(event) =>
-                  setValidade(formatarValidade(event.target.value))
-                }
-                placeholder="MM/AA"
-                className="rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
-              />
-
-              <input
-                value={cvv}
-                onChange={(event) => setCvv(formatarCvv(event.target.value))}
-                placeholder="CVV"
-                className="rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
-              />
-            </div>
-
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Por segurança, o pagamento por cartão será processado diretamente
-              pelo Mercado Pago na próxima etapa da integração.
-            </p>
-          </div>
-        )}
-
-        {mensagem && (
-          <p className="mt-6 rounded-2xl bg-[#f2ddd5] px-4 py-3 text-sm text-zinc-900 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
-            {mensagem}
+      {resumo && (
+        <div className="mt-6 border border-[var(--line)] p-4 space-y-2">
+          <p>Produtos: R$ {resumo.subtotal.toFixed(2).replace('.', ',')}</p>
+          <p>
+            Frete:{' '}
+            {resumo.frete == null
+              ? 'Não registrado (pedido anterior)'
+              : `R$ ${resumo.frete.toFixed(2).replace('.', ',')}`}
           </p>
-        )}
-
-        <button
-          type="button"
-          onClick={gerarPix}
-          disabled={carregando || reservaEncerrada || !resumo || metodoPagamento !== 'PIX'}
-          className="mt-6 w-full rounded-full bg-zinc-950 px-6 py-4 text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950"
+          <p className="font-semibold">
+            Total: R$ {resumo.total.toFixed(2).replace('.', ',')}
+          </p>
+        </div>
+      )}
+      {resumo && (
+        <div className="payment-panel page-panel mt-8 p-4 sm:p-8">
+          <fieldset disabled={carregando || iniciado}>
+            <legend className="mb-4">Método de pagamento</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(['PIX', 'CARTAO'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={metodo === option}
+                  disabled={
+                    iniciado ||
+                    carregando ||
+                    (option === 'CARTAO' && !config?.cartaoHabilitado)
+                  }
+                  onClick={() => {
+                    setMetodo(option)
+                    setMensagem('')
+                  }}
+                  className={`border p-4 text-left disabled:cursor-default ${metodo === option ? 'border-[var(--ink)] bg-[var(--surface)]' : 'border-[var(--line)]'}`}
+                >
+                  <span className="block font-medium">
+                    {option === 'PIX' ? 'PIX' : 'Cartão de crédito'}
+                  </span>
+                  <span className="mt-1 block text-sm text-[var(--muted)]">
+                    {option === 'PIX'
+                      ? 'QR Code ou código copia e cola'
+                      : config?.cartaoHabilitado
+                        ? 'Até 6 parcelas · ambiente de teste'
+                        : 'Disponível em breve'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {metodo === 'PIX' && (
+            <div className="mt-8">
+              {pagamento?.qrCode && (
+                <>
+                  {pagamento.qrCodeBase64 && (
+                    <img
+                      className="mx-auto w-full max-w-64 bg-white p-4"
+                      alt="QR Code PIX"
+                      src={`data:image/png;base64,${pagamento.qrCodeBase64}`}
+                    />
+                  )}
+                  <p className="mt-4 text-sm">
+                    Escaneie o QR Code ou copie o código abaixo.
+                  </p>
+                  <p className="mt-4 break-all bg-[var(--surface)] p-4 font-mono text-xs">
+                    {pagamento.qrCode}
+                  </p>
+                  <button
+                    className="button mt-4 w-full"
+                    type="button"
+                    onClick={copiarPix}
+                  >
+                    Copiar código PIX
+                  </button>
+                </>
+              )}
+              <button
+                className="button button-primary mt-4 w-full"
+                type="button"
+                disabled={carregando}
+                onClick={() => void pagar()}
+              >
+                {carregando
+                  ? 'Consultando PIX...'
+                  : iniciado
+                    ? 'Recuperar PIX deste pedido'
+                    : 'Gerar PIX'}
+              </button>
+            </div>
+          )}
+          {metodo === 'CARTAO' && config?.cartaoHabilitado && !iniciado && (
+            <div className="mt-8">
+              <p className="mb-4 text-sm">
+                Ambiente de teste: utilize somente os cartões de teste do
+                Mercado Pago.
+              </p>
+              <CardPaymentForm
+                publicKey={config.publicKey}
+                amount={resumo.total}
+                email={config.email}
+                maxParcelas={config.maxParcelas}
+                onSubmit={pagar}
+              />
+            </div>
+          )}
+          {metodo === 'CARTAO' && iniciado && (
+            <p role="status" className="mt-6">
+              {carregando
+                ? 'Consultando pagamento...'
+                : 'Este pedido já tem uma tentativa de pagamento. Aguardando confirmação.'}
+            </p>
+          )}
+          {retryCard && (
+            <button
+              className="button mt-4"
+              disabled={carregando}
+              onClick={() => {
+                if (lastCard.current) void pagar(lastCard.current)
+              }}
+            >
+              Consultar a mesma tentativa
+            </button>
+          )}
+        </div>
+      )}
+      {mensagem && (
+        <p
+          role="status"
+          className="mt-6 border border-[var(--line)] bg-[var(--surface)] p-4"
         >
-          {carregando ? 'Consultando PIX...' : 'Gerar ou recuperar PIX'}
-        </button>
-
-        <Link to="/meus-pedidos" className="mt-4 block text-center text-sm underline">
-          Voltar para Meus Pedidos
-        </Link>
-
-        {pagamentoPix && (
-          <button
-            type="button"
-            onClick={() => navigate('/meus-pedidos')}
-            className="mt-4 w-full rounded-full border border-black/10 px-6 py-4 text-sm font-medium transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
-          >
-            Já paguei, acompanhar pedido
-          </button>
-        )}
-      </div>
+          {mensagem}
+        </p>
+      )}
+      <Link to="/meus-pedidos" className="mt-6 block text-center underline">
+        Voltar para Meus Pedidos
+      </Link>
     </section>
   )
 }

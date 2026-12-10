@@ -2,6 +2,7 @@
 **/.npm-cache/
 **/dist/
 **/target/
+**/__pycache__/
 .tools/
 .env
 .env.*
@@ -12,3 +13,17 @@
 /tmp/
 /backend/uploads/
 /docs/historico-local/
+
+# Artefatos privados e gerados, mesmo quando copiados para fora de .tools.
+*.log
+*.err
+*.dump
+*.backup
+*.7z
+*.7z.partial
+backup-verificado.zip
+*.pem
+*.key
+Thumbs.db
+Desktop.ini
+.DS_Store

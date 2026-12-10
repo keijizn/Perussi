@@ -228,16 +228,16 @@ export default function ProfilePage() {
 
   if (carregando) {
     return (
-      <section className="mx-auto max-w-7xl px-6 py-14">
+      <section className="page-container mx-auto max-w-7xl px-6 py-14">
         <p className="text-zinc-500">Carregando perfil...</p>
       </section>
     )
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
+    <section className="page-container mx-auto max-w-7xl px-6 py-14">
       <div className="mb-10">
-        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
+        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[var(--accent)]">
           Minha conta
         </p>
 
@@ -251,14 +251,14 @@ export default function ProfilePage() {
 
       <ConfirmacaoEmail />
       {mensagem && (
-        <div className="mb-8 rounded-2xl bg-[#f2ddd5] px-5 py-3 text-sm text-zinc-900 dark:bg-[#b98b7d]/20 dark:text-zinc-100">
+        <div className="mb-8 rounded-none bg-[var(--surface)] px-5 py-3 text-sm text-zinc-900 dark:bg-[var(--surface)] dark:text-zinc-100">
           {mensagem}
         </div>
       )}
 
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_360px]">
         <div className="space-y-8">
-          <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+          <div className="page-panel p-6">
             <h2 className="font-display mb-6 text-3xl font-semibold">
               Dados pessoais
             </h2>
@@ -268,17 +268,17 @@ export default function ProfilePage() {
                 value={nome}
                 onChange={(event) => setNome(event.target.value)}
                 disabled={!editando}
-                placeholder="Nome"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                aria-label="Nome" placeholder="Nome"
+                className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
               />
 
               <input
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 disabled={!editando}
-                placeholder="Email"
+                aria-label="Email" placeholder="Email"
                 type="email"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
               />
 
               {!editando && (
@@ -286,7 +286,7 @@ export default function ProfilePage() {
                   value="••••••••"
                   disabled
                   type="text"
-                  className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                  className="w-full rounded-none form-field px-4 py-3 outline-none disabled:opacity-70"
                 />
               )}
 
@@ -295,15 +295,15 @@ export default function ProfilePage() {
                 <label className="block text-sm">
                   Senha atual (obrigatória para trocar email ou senha)
                   <input value={senhaAtual} onChange={(event) => setSenhaAtual(event.target.value)} type="password" autoComplete="current-password"
-                    className="mt-2 w-full rounded-xl border border-black/10 bg-white px-4 py-3 dark:border-white/10 dark:bg-zinc-900" />
+                    className="mt-2 w-full rounded-none form-field px-4 py-3" />
                 </label>
                 <input
                   value={senha}
                   onChange={(event) => setSenha(event.target.value)}
-                  placeholder="Nova senha opcional"
+                  aria-label="Nova senha opcional" placeholder="Nova senha opcional"
                   type="password"
                   autoComplete="new-password"
-                  className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] dark:border-white/10 dark:bg-zinc-900"
+                  className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)]"
                 />
                 </>
               )}
@@ -313,7 +313,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => setEditando(true)}
-                    className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-[#b98b7d] dark:bg-white dark:text-zinc-950"
+                    className="action-button bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--paper)] transition hover:bg-[var(--accent)] dark:bg-[var(--ink)] dark:text-[var(--paper)]"
                   >
                     Editar perfil
                   </button>
@@ -323,7 +323,7 @@ export default function ProfilePage() {
                       type="button"
                       onClick={salvarPerfil}
                       disabled={salvandoPerfil}
-                      className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-[#b98b7d] dark:bg-white dark:text-zinc-950"
+                      className="action-button bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--paper)] transition hover:bg-[var(--accent)] dark:bg-[var(--ink)] dark:text-[var(--paper)]"
                     >
                       Salvar alterações
                     </button>
@@ -337,7 +337,7 @@ export default function ProfilePage() {
                         setSenha('')
                         setSenhaAtual('')
                       }}
-                      className="rounded-full border border-black/10 px-6 py-3 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                      className="rounded-none border border-black/10 px-6 py-3 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
                     >
                       Cancelar
                     </button>
@@ -349,7 +349,7 @@ export default function ProfilePage() {
 
           <form
             onSubmit={salvarEndereco}
-            className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5"
+            className="page-panel p-6"
           >
             <div className="mb-6 flex items-center justify-between gap-4">
               <div>
@@ -366,7 +366,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setEditandoEndereco(true)}
-                  className="rounded-full border border-black/10 px-5 py-2 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                  className="rounded-none border border-black/10 px-5 py-2 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
                 >
                   Editar
                 </button>
@@ -378,8 +378,8 @@ export default function ProfilePage() {
                 value={cep}
                 onChange={(event) => buscarCep(event.target.value)}
                 disabled={!editandoEndereco}
-                placeholder="CEP"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                aria-label="CEP" placeholder="CEP"
+                className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
               />
 
               {buscandoCep && (
@@ -390,8 +390,8 @@ export default function ProfilePage() {
                 value={logradouro}
                 onChange={(event) => setLogradouro(event.target.value)}
                 disabled={!editandoEndereco}
-                placeholder="Logradouro"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                aria-label="Logradouro" placeholder="Logradouro"
+                className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
               />
 
               <div className="grid gap-4 md:grid-cols-2">
@@ -399,16 +399,16 @@ export default function ProfilePage() {
                   value={numero}
                   onChange={(event) => setNumero(event.target.value)}
                   disabled={!editandoEndereco}
-                  placeholder="Número"
-                  className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                  aria-label="Número" placeholder="Número"
+                  className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
                 />
 
                 <input
                   value={complemento}
                   onChange={(event) => setComplemento(event.target.value)}
                   disabled={!editandoEndereco}
-                  placeholder="Complemento"
-                  className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                  aria-label="Complemento" placeholder="Complemento"
+                  className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
                 />
               </div>
 
@@ -416,8 +416,8 @@ export default function ProfilePage() {
                 value={bairro}
                 onChange={(event) => setBairro(event.target.value)}
                 disabled={!editandoEndereco}
-                placeholder="Bairro"
-                className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                aria-label="Bairro" placeholder="Bairro"
+                className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
               />
 
               <div className="grid gap-4 md:grid-cols-[1fr_120px]">
@@ -425,17 +425,17 @@ export default function ProfilePage() {
                   value={cidade}
                   onChange={(event) => setCidade(event.target.value)}
                   disabled={!editandoEndereco}
-                  placeholder="Cidade"
-                  className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                  aria-label="Cidade" placeholder="Cidade"
+                  className="w-full rounded-none form-field px-4 py-3 outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
                 />
 
                 <input
                   value={estado}
                   onChange={(event) => setEstado(event.target.value)}
                   disabled={!editandoEndereco}
-                  placeholder="UF"
+                  aria-label="UF" placeholder="UF"
                   maxLength={2}
-                  className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 uppercase outline-none transition focus:border-[#b98b7d] disabled:opacity-70 dark:border-white/10 dark:bg-zinc-900"
+                  className="w-full rounded-none form-field px-4 py-3 uppercase outline-none transition focus:border-[var(--accent)] disabled:opacity-70"
                 />
               </div>
 
@@ -443,7 +443,7 @@ export default function ProfilePage() {
                 <div className="flex flex-wrap gap-3 pt-2">
                   <button
                     type="submit"
-                    className="rounded-full bg-zinc-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-[#b98b7d] dark:bg-white dark:text-zinc-950"
+                    className="action-button bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--paper)] transition hover:bg-[var(--accent)] dark:bg-[var(--ink)] dark:text-[var(--paper)]"
                   >
                     Salvar endereço
                   </button>
@@ -451,7 +451,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => setEditandoEndereco(false)}
-                    className="rounded-full border border-black/10 px-6 py-3 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                    className="rounded-none border border-black/10 px-6 py-3 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
                   >
                     Cancelar
                   </button>
@@ -462,25 +462,25 @@ export default function ProfilePage() {
         </div>
 
         <aside className="space-y-6">
-          <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+          <div className="page-panel p-6">
             <h2 className="font-display text-3xl font-semibold">Resumo</h2>
 
             <div className="mt-6 grid gap-3">
-              <div className="rounded-2xl bg-black/5 p-4 dark:bg-white/5">
+              <div className="rounded-none bg-black/5 p-4 dark:bg-white/5">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Pedidos realizados
                 </p>
                 <strong className="text-2xl">{pedidos.length}</strong>
               </div>
 
-              <div className="rounded-2xl bg-black/5 p-4 dark:bg-white/5">
+              <div className="rounded-none bg-black/5 p-4 dark:bg-white/5">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Favoritos salvos
                 </p>
                 <strong className="text-2xl">{favoritos.length}</strong>
               </div>
 
-              <div className="rounded-2xl bg-black/5 p-4 dark:bg-white/5">
+              <div className="rounded-none bg-black/5 p-4 dark:bg-white/5">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Itens no carrinho
                 </p>
@@ -489,34 +489,34 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+          <div className="page-panel p-6">
             <h2 className="font-display text-3xl font-semibold">Atalhos</h2>
 
             <div className="mt-6 grid gap-3">
               <Link
                 to="/meus-pedidos"
-                className="rounded-full border border-black/10 px-5 py-3 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                className="rounded-none border border-black/10 px-5 py-3 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
               >
                 📦 Meus pedidos
               </Link>
 
               <Link
                 to="/favoritos"
-                className="rounded-full border border-black/10 px-5 py-3 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                className="rounded-none border border-black/10 px-5 py-3 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
               >
                 ♡ Favoritos
               </Link>
 
               <Link
                 to="/carrinho"
-                className="rounded-full border border-black/10 px-5 py-3 text-sm transition hover:border-[#b98b7d] hover:text-[#b98b7d] dark:border-white/10"
+                className="rounded-none border border-black/10 px-5 py-3 text-sm transition hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-white/10"
               >
                 🛒 Carrinho
               </Link>
             </div>
           </div>
 
-          <div className="rounded-[2rem] border border-black/10 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
+          <div className="page-panel p-6">
             <h2 className="font-display text-3xl font-semibold">
               Pedidos recentes
             </h2>
@@ -531,7 +531,7 @@ export default function ProfilePage() {
                   <Link
                     key={pedido.id}
                     to="/meus-pedidos"
-                    className="block rounded-2xl bg-black/5 p-4 transition hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10"
+                    className="block rounded-none bg-black/5 p-4 transition hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10"
                   >
                     <p className="font-medium">#{pedido.id.slice(0, 8)}</p>
                     <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
@@ -544,7 +544,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-[2rem] border border-red-200 bg-white/70 p-6 shadow-xl shadow-black/5 dark:border-red-900/50 dark:bg-white/5">
+          <div className="rounded-none border border-red-200 bg-white/70 p-6 dark:border-red-900/50 dark:bg-white/5">
             <h2 className="font-display text-3xl font-semibold">
             </h2>
 
@@ -555,7 +555,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={excluirPerfil}
-              className="mt-8 w-full rounded-full border border-red-300 px-6 py-3 text-sm font-medium text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950/20"
+              className="mt-8 w-full rounded-none border border-red-300 px-6 py-3 text-sm font-medium text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950/20"
             >
               Excluir minha conta
             </button>

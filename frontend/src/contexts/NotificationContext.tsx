@@ -25,7 +25,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       <div style={{ top: 'var(--navbar-height, 0px)' }} className="pointer-events-none fixed inset-x-0 z-[100] flex justify-end p-4 sm:left-auto sm:w-[28rem]">
         <div role="status" aria-live="polite" aria-atomic="true" className="w-full max-w-md">
           {aviso && (
-            <div key={aviso.id} className="perussi-notification pointer-events-auto flex items-start gap-3 rounded-2xl border border-black/10 bg-white p-4 text-zinc-950 shadow-xl dark:border-white/20 dark:bg-zinc-900 dark:text-white"
+            <div key={aviso.id} className="perussi-notification pointer-events-auto flex items-start gap-3 border border-[var(--line)] p-5"
               onMouseEnter={() => setPausado(true)} onMouseLeave={() => setPausado(false)}
               onFocus={() => setPausado(true)} onBlur={() => setPausado(false)}>
               <span aria-hidden="true" className={aviso.tipo === 'erro' ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}>{aviso.tipo === 'erro' ? '!' : '✓'}</span>

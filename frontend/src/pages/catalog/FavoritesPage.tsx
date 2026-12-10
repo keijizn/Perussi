@@ -1,7 +1,9 @@
-import { useNotification } from '../../contexts/NotificationContext'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
+import { useNotification } from '../../contexts/NotificationContext'
 import { api } from '../../services/api'
+import { ProductCard, Produto } from '../../components/Storefront'
 
 type Favorito = {
   id: string
@@ -12,156 +14,106 @@ type Favorito = {
   desconto: number
   categoria: string
   imagemUrl: string
-  criadoEm: string
 }
-
 export default function FavoritesPage() {
   const notificar = useNotification()
+  const { isAuthenticated } = useAuth()
   const [favoritos, setFavoritos] = useState<Favorito[]>([])
   const [carregando, setCarregando] = useState(true)
-
+  const [erro, setErro] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const operacao = useRef(false)
   useEffect(() => {
-    async function carregarFavoritos() {
-      try {
-        const response = await api.get('/favoritos')
-        setFavoritos(response.data)
-      } finally {
-        setCarregando(false)
-      }
+    let ativo = true
+    if (!isAuthenticated) {
+      setFavoritos([])
+      setCarregando(false)
+      return
     }
-
-    carregarFavoritos()
-  }, [])
-
-  async function removerFavorito(produtoId: string) {
+    setCarregando(true)
+    setErro(false)
+    api
+      .get<Favorito[]>('/favoritos')
+      .then((r) => {
+        if (ativo) setFavoritos(r.data)
+      })
+      .catch(() => {
+        if (ativo) setErro(true)
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [isAuthenticated, tentativa])
+  async function remover(produtoId: string) {
+    if (operacao.current) return
+    operacao.current = true
+    setOcupado(produtoId)
     try {
       await api.delete(`/favoritos/${produtoId}`)
-
-      setFavoritos((atuais) =>
-        atuais.filter((favorito) => favorito.produtoId !== produtoId),
-      )
+      setFavoritos((f) => f.filter((p) => p.produtoId !== produtoId))
       notificar('Produto removido dos favoritos.')
     } catch {
       notificar('Não foi possível remover o favorito. Tente novamente.', 'erro')
+    } finally {
+      operacao.current = false
+      setOcupado(null)
     }
   }
-
   return (
-    <section className="mx-auto max-w-7xl px-6 py-14">
-      <div className="mb-12">
-        <p className="mb-3 text-sm uppercase tracking-[0.35em] text-[#b98b7d]">
-          Seleção pessoal
+    <section className="store-section">
+      <p className="eyebrow">Seleção pessoal</p>
+      <h1 className="page-title">Seus favoritos</h1>
+      {!isAuthenticated ? (
+        <div className="empty-state">
+          <h2>Guarde as peças que fazem seu estilo.</h2>
+          <p>Entre na sua conta para ver e salvar seus favoritos.</p>
+          <Link to="/login" className="button">
+            Entrar na minha conta
+          </Link>
+        </div>
+      ) : carregando ? (
+        <p className="empty-state" role="status">
+          Carregando favoritos…
         </p>
-
-        <h1 className="font-display text-5xl font-semibold">
-          Seus favoritos
-        </h1>
-
-        <p className="mt-4 max-w-2xl text-zinc-600 dark:text-zinc-300">
-          Produtos que você salvou para ver novamente mais tarde.
-        </p>
-      </div>
-
-      {carregando ? (
-        <p className="text-zinc-500">Carregando favoritos...</p>
+      ) : erro ? (
+        <div className="empty-state">
+          <p>Não foi possível carregar seus favoritos.</p>
+          <button className="button" onClick={() => setTentativa((n) => n + 1)}>
+            Tentar novamente
+          </button>
+        </div>
       ) : favoritos.length === 0 ? (
-        <div className="rounded-[2rem] border border-black/10 bg-white/70 p-10 text-center shadow-xl shadow-black/5 dark:border-white/10 dark:bg-white/5">
-          <h2 className="font-display text-3xl font-semibold">
-            Nenhum favorito ainda
-          </h2>
-
-          <p className="mt-3 text-zinc-600 dark:text-zinc-300">
-            Explore os produtos e toque no coração para salvar suas peças
-            favoritas.
-          </p>
+        <div className="empty-state">
+          <h2>Sua seleção começa aqui.</h2>
+          <p>Toque no coração de uma peça para encontrá-la depois.</p>
+          <Link className="button" to="/produtos">
+            Explorar coleção
+          </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {favoritos.map((favorito) => (
-            <article
-              key={favorito.id}
-              className="overflow-hidden rounded-[2rem] border border-black/10 bg-white/70 shadow-xl shadow-black/5 transition hover:-translate-y-1 hover:shadow-2xl dark:border-white/10 dark:bg-white/5"
-            >
-              <div className="relative aspect-[4/5] overflow-hidden bg-[#efe6df] dark:bg-zinc-900">
-                <Link to={`/produtos/${favorito.produtoId}`} className="block h-full">
-                  {favorito.imagemUrl ? (
-                    <img
-                      src={favorito.imagemUrl}
-                      alt={favorito.nomeProduto}
-                      className="h-full w-full object-cover transition duration-300 hover:scale-105"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#f2ddd5] via-[#efe6df] to-[#b98b7d]/40 p-8 text-center dark:from-zinc-900 dark:via-zinc-800 dark:to-[#b98b7d]/30">
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.35em] text-[#b98b7d]">
-                          Perussi
-                        </p>
-
-                        <h2 className="font-display mt-4 text-4xl font-semibold">
-                          {favorito.nomeProduto}
-                        </h2>
-                      </div>
-                    </div>
-                  )}
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => removerFavorito(favorito.produtoId)}
-                  className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-xl text-[#b98b7d] backdrop-blur transition hover:bg-zinc-950 hover:text-white dark:bg-zinc-950/70"
-                >
-                  ♥
-                </button>
-              </div>
-
-              <div className="p-6">
-                <p className="mb-2 text-xs uppercase tracking-[0.25em] text-[#b98b7d]">
-                  {favorito.categoria}
-                </p>
-
-                <h2 className="font-display text-2xl font-semibold">
-                  {favorito.nomeProduto}
-                </h2>
-
-                <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-300">
-                  {favorito.descricao}
-                </p>
-
-                <div className="mt-6 flex items-center justify-between">
-                  <div>
-                    {favorito.desconto > 0 && (
-                      <p className="text-sm text-zinc-500 line-through dark:text-zinc-400">
-                        R$ {favorito.preco.toFixed(2).replace('.', ',')}
-                      </p>
-                    )}
-
-                    <strong className="text-lg">
-                      R${' '}
-                      {(
-                        favorito.preco *
-                        (1 - (favorito.desconto || 0) / 100)
-                      )
-                        .toFixed(2)
-                        .replace('.', ',')}
-                    </strong>
-
-                    {favorito.desconto > 0 && (
-                      <span className="ml-2 rounded-full bg-red-500 px-2 py-1 text-xs text-white">
-                        -{favorito.desconto}%
-                      </span>
-                    )}
-                  </div>
-
-                  <Link
-                    to={`/produtos/${favorito.produtoId}`}
-                    className="rounded-full bg-zinc-950 px-5 py-2 text-sm text-white transition hover:bg-[#b98b7d] dark:bg-white dark:text-zinc-950"
-                  >
-                    Ver produto
-                  </Link>
-                </div>
-              </div>
-            </article>
-          ))}
+        <div className="product-grid home-products">
+          {favoritos.map((f) => {
+            const produto: Produto = {
+              ...f,
+              id: f.produtoId,
+              nome: f.nomeProduto,
+              destaque: false,
+              variacoes: [],
+            }
+            return (
+              <ProductCard
+                key={f.id}
+                produto={produto}
+                favorito
+                busy={ocupado === f.produtoId}
+                onFavorite={() => remover(f.produtoId)}
+              />
+            )
+          })}
         </div>
       )}
     </section>

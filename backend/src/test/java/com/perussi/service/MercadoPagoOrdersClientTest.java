@@ -11,6 +11,94 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class MercadoPagoOrdersClientTest {
+    @Test void declinedCreationWith402IsQueriedBeforeReturningRejection() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> declined = mock(HttpResponse.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> confirmed = mock(HttpResponse.class);
+        when(declined.statusCode()).thenReturn(402);
+        when(declined.body()).thenReturn("{\"errors\":[{\"code\":\"failed\"}],\"data\":{\"id\":\"ORD01TEST\"}}");
+        when(confirmed.statusCode()).thenReturn(200);
+        when(confirmed.body()).thenReturn(response("failed", "failed").replace("\"id\":\"pix\"", "\"id\":\"master\",\"type\":\"credit_card\""));
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(declined, confirmed);
+        var client = new MercadoPagoOrdersClient("test-only", json, http);
+        var pedido = Pedido.builder().id(UUID.randomUUID()).total(new BigDecimal("50.00"))
+                .usuario(Usuario.builder().email("owner@example.com").build()).build();
+        var dto = new com.perussi.dto.CriarCartaoDTO(pedido.getId(), "test-token-123", "master", 6, "CPF", "12345678909");
+        assertEquals("rejected", client.criarCartao(pedido, dto).status());
+        var requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(2)).send(requests.capture(), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        assertEquals("GET", requests.getAllValues().get(1).method());
+        assertEquals("/v1/orders/ORD01TEST", requests.getAllValues().get(1).uri().getPath());
+    }
+
+    @Test void declinedCreationWithoutReliableOrderIdStaysUncertain() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> declined = mock(HttpResponse.class);
+        when(declined.statusCode()).thenReturn(402);
+        when(declined.body()).thenReturn("{\"errors\":[{\"code\":\"failed\"}]}");
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(declined);
+        var pedido = Pedido.builder().id(UUID.randomUUID()).total(new BigDecimal("50.00"))
+                .usuario(Usuario.builder().email("owner@example.com").build()).build();
+        var client = new MercadoPagoOrdersClient("test-only", json, http);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> client.criarCartao(pedido, new com.perussi.dto.CriarCartaoDTO(pedido.getId(), "test-token-123", "master", 1, "CPF", "12345678909")));
+        verify(http, times(1)).send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+    }
+    @Test void creditCardIsRecognizedButOtherMethodsAreRejected() throws Exception {
+        String card = response("processed", "accredited").replace("\"id\":\"pix\"", "\"id\":\"master\",\"type\":\"credit_card\"");
+        assertEquals("CARTAO", MercadoPagoOrdersClient.converter(json.readTree(card)).metodo());
+        assertEquals("approved", MercadoPagoOrdersClient.converter(json.readTree(card)).status());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> MercadoPagoOrdersClient.converter(json.readTree(card.replace("credit_card", "debit_card"))));
+    }
+
+    @Test void productionAccountCannotPassTestGuard() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> remote = mock(HttpResponse.class);
+        when(remote.statusCode()).thenReturn(200);
+        when(remote.body()).thenReturn("{\"tags\":[\"normal\"]}", "{\"tags\":[\"test_user\"]}");
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(remote);
+        var client = new MercadoPagoOrdersClient("test-only", json, http);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, client::validarContaTeste);
+        assertDoesNotThrow(client::validarContaTeste);
+    }
+
+    @Test void cardUsesServerTotalAndStableKeyWithoutSendingRawCardData() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> remote = mock(HttpResponse.class);
+        when(remote.statusCode()).thenReturn(201);
+        when(remote.body()).thenReturn(response("processed", "accredited").replace("\"id\":\"pix\"", "\"id\":\"master\",\"type\":\"credit_card\""));
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(remote);
+        var client = new MercadoPagoOrdersClient("test-only", json, http);
+        var pedido = Pedido.builder().id(UUID.randomUUID()).total(new BigDecimal("50.00"))
+                .usuario(Usuario.builder().email("owner@example.com").build()).build();
+        var dto = new com.perussi.dto.CriarCartaoDTO(pedido.getId(), "test-token-123", "master", 6, "CPF", "12345678909");
+        client.criarCartao(pedido, dto);
+        client.criarCartao(pedido, dto);
+        var requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(2)).send(requests.capture(), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        for (var request : requests.getAllValues()) {
+            assertEquals(pedido.getId().toString(), request.headers().firstValue("X-Idempotency-Key").orElseThrow());
+            var content = new java.io.ByteArrayOutputStream();
+            request.bodyPublisher().orElseThrow().subscribe(new java.util.concurrent.Flow.Subscriber<java.nio.ByteBuffer>() {
+                public void onSubscribe(java.util.concurrent.Flow.Subscription s) { s.request(Long.MAX_VALUE); }
+                public void onNext(java.nio.ByteBuffer b) { while (b.hasRemaining()) content.write(b.get()); }
+                public void onError(Throwable t) { fail(t); }
+                public void onComplete() {}
+            });
+            var body = json.readTree(content.toByteArray());
+            assertEquals("50.00", body.path("total_amount").asText());
+            assertEquals("owner@example.com", body.path("payer").path("email").asText());
+            var method = body.path("transactions").path("payments").get(0).path("payment_method");
+            assertEquals(6, method.path("installments").asInt());
+            assertEquals("test-token-123", method.path("token").asText());
+            assertFalse(content.toString().contains("card_number"));
+            assertFalse(content.toString().contains("security_code"));
+        }
+        assertFalse(dto.toString().contains(dto.token()));
+        assertFalse(dto.toString().contains(dto.documentoNumero()));
+    }
     private final ObjectMapper json = new ObjectMapper();
     private String response(String status, String detail) {
         return """
