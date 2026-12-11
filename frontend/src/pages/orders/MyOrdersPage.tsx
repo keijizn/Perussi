@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../services/api'
 import OrderCardDetails from '../../components/OrderCardDetails'
@@ -36,6 +36,14 @@ export default function MyOrdersPage() {
   const [pedidos, setPedidos] = useState<Pedido[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
+
+  const atualizarDetalhesPedido = useCallback(async (id: string) => {
+    const response = await api.get<Pedido>(`/pedidos/${id}/meu`)
+    if (response.data.pagamentoParcelas == null || response.data.pagamentoTotalPago == null) {
+      throw new Error('Detalhes ainda indisponíveis')
+    }
+    setPedidos(atuais => atuais.map(pedido => pedido.id === id ? response.data : pedido))
+  }, [])
 
   function formatarMetodoPagamento(metodo?: string) {
     if (metodo === 'PIX') return 'PIX'
@@ -127,7 +135,7 @@ export default function MyOrdersPage() {
                   <strong className="text-xl">
                     Total do pedido: R$ {pedido.total.toFixed(2).replace('.', ',')}
                   </strong>
-                  <OrderCardDetails pedido={pedido} onUpdated={carregarPedidos} />
+                  <OrderCardDetails pedido={pedido} onUpdated={atualizarDetalhesPedido} />
                   {pedido.status === 'PENDENTE' && (
                     <div className="mt-3 flex max-w-sm flex-col gap-2 md:items-end">
                       <Link
