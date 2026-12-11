@@ -74,6 +74,12 @@ public class Pedido {
 
     private String mercadoPagoStatus;
 
+    // Confirmed by the provider, never inferred from the customer's selection.
+    private Integer pagamentoParcelas;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal pagamentoTotalPago;
+
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL)
     private List<PedidoItem> itens;
 }

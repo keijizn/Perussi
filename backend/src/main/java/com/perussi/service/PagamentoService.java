@@ -206,6 +206,22 @@ public class PagamentoService {
         });
     }
 
+    public void atualizarDetalhesCartao(String email, UUID id) {
+        tx.executeWithoutResult(ignored -> {
+            Pedido pedido = bloquear(id);
+            validarDono(pedido, email);
+            if (!"CARTAO".equals(pedido.getMetodoPagamento())
+                    || !Set.of(StatusPedido.PAGO, StatusPedido.ENVIADO, StatusPedido.ENTREGUE).contains(pedido.getStatus())
+                    || pedido.getMercadoPagoPaymentId() == null) {
+                throw erro(HttpStatus.CONFLICT, "Detalhes disponíveis somente para pedidos pagos com cartão");
+            }
+            if (pedido.getPagamentoParcelas() != null && pedido.getPagamentoTotalPago() != null) return;
+            aplicar(pedido, gateway.consultar(pedido.getMercadoPagoPaymentId()));
+            if (pedido.getPagamentoParcelas() == null || pedido.getPagamentoTotalPago() == null)
+                throw erro(HttpStatus.BAD_GATEWAY, "O Mercado Pago ainda não retornou os detalhes do parcelamento. Tente novamente mais tarde.");
+        });
+    }
+
     private void validarVinculo(Pedido pedido, PixGateway.Pagamento pagamento) {
         boolean idConhecido = pagamento.id().equals(pedido.getMercadoPagoPaymentId());
         boolean referenciaCorreta = pedido.getId().toString().equals(pagamento.referencia());
@@ -222,6 +238,12 @@ public class PagamentoService {
         pedido.setMercadoPagoPaymentId(pagamento.id());
         pedido.setMercadoPagoStatus(pagamento.status());
         pedido.setMetodoPagamento(pagamento.metodo());
+        if ("CARTAO".equals(pagamento.metodo()) && "approved".equals(pagamento.status())
+                && pagamento.parcelas() != null && pagamento.parcelas() > 0
+                && pagamento.totalPago() != null && pagamento.totalPago().compareTo(pedido.getTotal()) >= 0) {
+            pedido.setPagamentoParcelas(pagamento.parcelas());
+            pedido.setPagamentoTotalPago(pagamento.totalPago());
+        }
         if (pedido.getStatus() != StatusPedido.PENDENTE) {
             if (pedido.getStatus() == StatusPedido.CANCELADO && "approved".equals(pagamento.status())) {
                 log.error("Pagamento aprovado após cancelamento do pedido {}: revisar e estornar manualmente", pedido.getId());

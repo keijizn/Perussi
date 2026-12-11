@@ -11,6 +11,26 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class MercadoPagoOrdersClientTest {
+    @Test void installmentsKeepMerchantAmountSeparateFromChargedAmount() throws Exception {
+        var order = json.readTree("""
+            {"id":"ORDTEST123", "external_reference":"ref", "total_amount":"25.00",
+             "total_paid_amount":"27.81", "status":"processed", "status_detail":"accredited",
+             "transactions":{"payments":[{"amount":"25.00", "paid_amount":"27.81",
+             "status":"processed", "status_detail":"accredited",
+             "payment_method":{"id":"master","type":"credit_card","installments":3}}]}}
+            """);
+        var result = MercadoPagoOrdersClient.converter(order);
+        assertEquals(new BigDecimal("25.00"), result.total());
+        assertEquals(new BigDecimal("27.81"), result.totalPago());
+        assertEquals(3, result.parcelas());
+        var payment = (com.fasterxml.jackson.databind.node.ObjectNode) order.path("transactions").path("payments").get(0);
+        payment.put("paid_amount", "28.00");
+        assertNull(MercadoPagoOrdersClient.converter(order).totalPago());
+        assertEquals("approved", MercadoPagoOrdersClient.converter(order).status());
+        payment.remove("paid_amount");
+        assertNull(MercadoPagoOrdersClient.converter(order).parcelas());
+    }
+
     @Test void declinedCreationWith402IsQueriedBeforeReturningRejection() throws Exception {
         HttpClient http = mock(HttpClient.class);
         @SuppressWarnings("unchecked") HttpResponse<String> declined = mock(HttpResponse.class);

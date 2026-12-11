@@ -129,8 +129,26 @@ public class MercadoPagoOrdersClient {
                     && "accredited".equals(payment.path("status_detail").asText())) status = "approved";
             else if (Set.of("canceled", "expired").contains(state)) status = "cancelled";
             else if ("failed".equals(state)) status = "rejected";
+            Integer parcelas = null;
+            BigDecimal totalPago = null;
+            if ("CARTAO".equals(metodo) && "approved".equals(status)) {
+                // Optional historical metadata must not prevent payment reconciliation.
+                try {
+                    int count = Integer.parseInt(method.path("installments").asText());
+                    BigDecimal paid = new BigDecimal(order.path("total_paid_amount").asText());
+                    BigDecimal transactionPaid = new BigDecimal(payment.path("paid_amount").asText());
+                    if (count > 0 && count <= 48 && paid.compareTo(total) >= 0
+                            && paid.compareTo(transactionPaid) == 0) {
+                        totalPago = paid.setScale(2, java.math.RoundingMode.UNNECESSARY);
+                        parcelas = count;
+                    }
+                } catch (NumberFormatException | ArithmeticException ignored) {
+                    // No fabricated installment values when the provider omits them.
+                }
+            }
             return new PixGateway.Pagamento(id, status, total, order.path("external_reference").asText(),
-                    method.path("qr_code").asText(null), method.path("qr_code_base64").asText(null), metodo);
+                    method.path("qr_code").asText(null), method.path("qr_code_base64").asText(null), metodo,
+                    parcelas, totalPago);
         } catch (NumberFormatException e) { throw unavailable(); }
     }
 

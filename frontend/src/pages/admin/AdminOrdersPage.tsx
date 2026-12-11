@@ -1,6 +1,7 @@
 import { useNotification } from '../../contexts/NotificationContext'
 import { useEffect, useState } from 'react'
 import { api } from '../../services/api'
+import OrderCardDetails from '../../components/OrderCardDetails'
 
 type PedidoItem = {
   produtoId: string
@@ -18,6 +19,8 @@ type Pedido = {
   frete: number | null
   status: string
   metodoPagamento: string
+  pagamentoParcelas?: number | null
+  pagamentoTotalPago?: number | null
   criadoEm: string
   cep: string
   logradouro: string
@@ -144,8 +147,9 @@ export default function AdminOrdersPage() {
                   <p className="text-sm">Produtos: R$ {pedido.subtotal.toFixed(2).replace('.', ',')}</p>
                   <p className="text-sm">Frete: {pedido.frete == null ? 'Não registrado (pedido anterior)' : `R$ ${pedido.frete.toFixed(2).replace('.', ',')}`}</p>
                   <strong className="text-xl">
-                    R$ {pedido.total.toFixed(2).replace('.', ',')}
+                    Total do pedido: R$ {pedido.total.toFixed(2).replace('.', ',')}
                   </strong>
+                  <OrderCardDetails pedido={pedido} />
                 </div>
               </div>
 

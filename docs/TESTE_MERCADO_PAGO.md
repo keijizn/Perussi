@@ -49,3 +49,13 @@ Para execução local, as propriedades equivalentes são `mercadopago.orders-pub
 5. Se a conexão cair, usar “Consultar a mesma tentativa”. Após recarregar a página, o token não é recuperado do armazenamento: acompanhar a confirmação do pedido. Sem identificador remoto nem webhook, o resultado precisa de conciliação manual; não liberar estoque nem tentar outra cobrança às cegas.
 
 Referências da integração: [cartões via Orders](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/cards) e [configuração das parcelas](https://www.mercadopago.com.br/developers/en/docs/checkout-api-orders/additional-settings/websites/behavior-customizations).
+
+### Validação publicada em 10/12/2026 e detalhes do parcelamento
+
+Aprovação, recusa com devolução de estoque e aprovação em três parcelas foram verificadas no site publicado em ambiente de teste. As notificações espontâneas de aprovação e recusa retornaram HTTP 200. O payload do pagamento parcelado confirmou valor do pedido de R$ 25,00, três parcelas e total pago de R$ 27,81.
+
+O backend passa a guardar parcelas e total pago confirmados pela consulta ao provedor, em campos opcionais do pedido. O valor do pedido, frete e faturamento da loja não incorporam os juros do financiamento. Meus Pedidos e a administração mostram esses valores separadamente; quando a divisão não é exata em centavos, o valor por parcela é indicado como aproximado.
+
+Pedidos anteriores podem não ter esses campos. O dono do pedido pode usar “Consultar detalhes do cartão” em Meus Pedidos para consultar a cobrança já existente. Essa ação exige autenticação e um pedido pago com cartão; não cria pagamento, não altera estoque e preserva o estado de envio/entrega. Sem dados confirmados, a interface informa a ausência em vez de inventar valores.
+
+Após publicar esta atualização, conferir o pedido parcelado anterior usando esse botão. As duas novas colunas são opcionais e são acrescentadas pela configuração atual do Hibernate (`ddl-auto=update`); não é necessária uma nova variável de ambiente.

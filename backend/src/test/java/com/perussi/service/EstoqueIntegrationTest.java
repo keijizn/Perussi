@@ -63,6 +63,29 @@ class EstoqueIntegrationTest {
         catch (org.springframework.web.server.ResponseStatusException expected) { return false; }
     }
 
+    @Test void confirmedInstallmentsPersistAndAppearInOrderWithoutChangingFreightOrStock() {
+        Fixture f = fixture(2);
+        var order = checkout.finalizarPedido(f.email1(), endereco);
+        tx.executeWithoutResult(ignored -> {
+            Pedido p = pedidos.findById(order.id()).orElseThrow();
+            p.setMetodoPagamento("CARTAO");
+            p.setMercadoPagoPaymentId("ORDTEST123");
+            p.setStatus(StatusPedido.PAGO);
+        });
+        org.mockito.Mockito.when(gateway.consultar("ORDTEST123")).thenReturn(new PixGateway.Pagamento(
+                "ORDTEST123", "approved", new BigDecimal("25.00"), order.id().toString(),
+                null, null, "CARTAO", 3, new BigDecimal("27.81")));
+        pagamentos.atualizarDetalhesCartao(f.email1(), order.id());
+        tx.executeWithoutResult(ignored -> {
+            var saved = checkout.buscarMeuPedido(f.email1(), order.id());
+            assertEquals(3, saved.pagamentoParcelas());
+            assertEquals(new BigDecimal("27.81"), saved.pagamentoTotalPago());
+            assertEquals(new BigDecimal("25.00"), saved.total());
+            assertEquals(new BigDecimal("15.00"), saved.frete());
+            assertEquals(1, variacoes.findById(f.variacao()).orElseThrow().getEstoque());
+        });
+    }
+
     private int comprasConcorrentes(String email1, String email2) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);

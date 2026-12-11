@@ -249,6 +249,8 @@ public class PedidoService {
                 pedido.getFrete(),
                 pedido.getStatus().name(),
                 pedido.getMetodoPagamento(),
+                pedido.getPagamentoParcelas(),
+                pedido.getPagamentoTotalPago(),
                 pedido.getCriadoEm(),
                 pedido.getCep(),
                 pedido.getLogradouro(),

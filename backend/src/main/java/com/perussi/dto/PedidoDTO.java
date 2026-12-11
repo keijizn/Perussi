@@ -19,6 +19,10 @@ public record PedidoDTO(
 
         String metodoPagamento,
 
+        Integer pagamentoParcelas,
+
+        BigDecimal pagamentoTotalPago,
+
         LocalDateTime criadoEm,
 
         String cep,

@@ -6,7 +6,11 @@ import java.util.Optional;
 
 public interface PixGateway {
     record Pagamento(String id, String status, BigDecimal total, String referencia,
-                     String qrCode, String qrCodeBase64, String metodo) {
+                     String qrCode, String qrCodeBase64, String metodo, Integer parcelas, BigDecimal totalPago) {
+        public Pagamento(String id, String status, BigDecimal total, String referencia,
+                         String qrCode, String qrCodeBase64, String metodo) {
+            this(id, status, total, referencia, qrCode, qrCodeBase64, metodo, null, null);
+        }
         public Pagamento(String id, String status, BigDecimal total, String referencia,
                          String qrCode, String qrCodeBase64) {
             this(id, status, total, referencia, qrCode, qrCodeBase64, "PIX");

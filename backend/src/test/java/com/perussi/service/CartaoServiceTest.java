@@ -55,6 +55,39 @@ class CartaoServiceTest {
         verifyNoInteractions(gateway, variacoes);
     }
 
+    @Test void historicalDetailsRequireOwnerAndOnlyQueryExistingPayment() {
+        pedido.setMetodoPagamento("CARTAO");
+        pedido.setMercadoPagoPaymentId("ORDTEST123");
+        pedido.setStatus(StatusPedido.ENTREGUE);
+        assertThrows(ResponseStatusException.class,
+                () -> service.atualizarDetalhesCartao("outro@example.com", pedido.getId()));
+        verifyNoInteractions(gateway);
+        when(gateway.consultar("ORDTEST123")).thenReturn(new PixGateway.Pagamento(
+                "ORDTEST123", "approved", pedido.getTotal(), pedido.getId().toString(),
+                null, null, "CARTAO", 3, new BigDecimal("27.81")));
+        service.atualizarDetalhesCartao("dono@example.com", pedido.getId());
+        assertEquals(3, pedido.getPagamentoParcelas());
+        assertEquals(new BigDecimal("27.81"), pedido.getPagamentoTotalPago());
+        assertEquals(new BigDecimal("25.00"), pedido.getTotal());
+        assertEquals(StatusPedido.ENTREGUE, pedido.getStatus());
+        service.atualizarDetalhesCartao("dono@example.com", pedido.getId());
+        verify(gateway, times(1)).consultar("ORDTEST123");
+        verifyNoMoreInteractions(gateway);
+        verifyNoInteractions(variacoes);
+    }
+
+    @Test void approvedMetadataSurvivesRepeatedWebhooksWithoutDetails() {
+        when(gateway.criarCartao(pedido, dto)).thenReturn(new PixGateway.Pagamento(
+                "ORDTEST123", "approved", pedido.getTotal(), pedido.getId().toString(),
+                null, null, "CARTAO", 3, new BigDecimal("27.81")));
+        service.criarCartao("dono@example.com", dto);
+        when(gateway.consultar("ORDTEST123")).thenReturn(payment("approved"));
+        service.sincronizar("ORDTEST123");
+        assertEquals(3, pedido.getPagamentoParcelas());
+        assertEquals(new BigDecimal("27.81"), pedido.getPagamentoTotalPago());
+        assertEquals(StatusPedido.PAGO, pedido.getStatus());
+    }
+
     @Test void noNewChargeWhenPixWasStartedEvenWithoutRemoteId() {
         pedido.setPagamentoSolicitado(true);
         assertEquals(409, assertThrows(ResponseStatusException.class,

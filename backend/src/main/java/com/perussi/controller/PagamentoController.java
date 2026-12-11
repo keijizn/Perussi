@@ -40,4 +40,9 @@ public class PagamentoController {
             @Valid @RequestBody com.perussi.dto.CriarCartaoDTO dto) {
         return pagamentoService.criarCartao(authentication.getName(), dto);
     }
+
+    @PostMapping("/{pedidoId}/atualizar-detalhes")
+    public void atualizarDetalhes(Authentication authentication, @PathVariable java.util.UUID pedidoId) {
+        pagamentoService.atualizarDetalhesCartao(authentication.getName(), pedidoId);
+    }
 }
